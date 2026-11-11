@@ -1,0 +1,104 @@
+erDiagram
+    STUDENTS ||--o{ ENROLLMENTS : "enrolls in (1 to N)"
+    OFFERINGS ||--o{ ENROLLMENTS : "is taken by (1 to N)"
+    MODULES ||--o{ OFFERINGS : "runs as (1 to N)"
+    TERMS ||--o{ OFFERINGS : "schedules (1 to N)"
+    INSTRUCTORS ||--o{ OFFERINGS : "teaches (1 to N)"
+    OFFERINGS ||--o{ LECTURES : "holds (1 to N)"
+    LECTURES ||--o{ ATTENDANCE : "records (1 to N)"
+    STUDENTS ||--o{ ATTENDANCE : "attends (1 to N)"
+    OFFERINGS ||--o{ ASSESSMENTS : "assigns (1 to N)"
+    ASSESSMENTS ||--o{ SUBMISSIONS : "receives (1 to N)"
+    STUDENTS ||--o{ SUBMISSIONS : "hands in (1 to N)"
+    STUDENTS ||--o{ ACTIVITY : "generates (1 to N)"
+    OFFERINGS ||--o{ ACTIVITY : "collects (1 to N)"
+    STUDENTS ||--o{ WELLBEING : "logs diary (1 to N)"
+
+    STUDENTS {
+        string student_id PK
+        string first_name
+        string last_name
+        string gender
+        int cohort_year
+        string program
+        int imd_band
+        string region
+        bool campus_resident
+        int commute_minutes
+        float prior_gpa
+    }
+    MODULES {
+        string module_code PK
+        string title
+        int credit_points
+        string department
+    }
+    TERMS {
+        string term_id PK
+        string term_name
+        date start_date
+        date end_date
+        bool is_current
+    }
+    INSTRUCTORS {
+        int instructor_id PK
+        string full_name
+        string department
+    }
+    OFFERINGS {
+        int offering_id PK
+        string module_code FK
+        string term_id FK
+        int instructor_id FK
+    }
+    ENROLLMENTS {
+        int enrollment_id PK
+        int student_id FK
+        int offering_id FK
+        date unregistered_on
+        string final_result
+    }
+    LECTURES {
+        int lecture_id PK
+        int offering_id FK
+        int week
+        date date
+        string session_type
+    }
+    ATTENDANCE {
+        int attendance_id PK
+        int lecture_id FK
+        int student_id FK
+        string status
+    }
+    ASSESSMENTS {
+        int assessment_id PK
+        int offering_id FK
+        string assessment_type
+        int item_no
+        float weight_pct
+        int week_due
+    }
+    SUBMISSIONS {
+        int submission_id PK
+        int assessment_id FK
+        int student_id FK
+        date submitted_on
+        float score
+    }
+    ACTIVITY {
+        int activity_id PK
+        int offering_id FK
+        int student_id FK
+        date date
+        int clicks
+    }
+    WELLBEING {
+        int student_id PK
+        date date PK
+        float sleep_hours
+        int stress_level
+        int mood
+        int active_minutes
+        string device
+    }

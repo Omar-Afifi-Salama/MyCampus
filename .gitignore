@@ -1,0 +1,36 @@
+# ---- archives & local-only copies ----
+_archive/
+frontend-preview/
+
+# ---- generated data: reproduce from the "MyCampus" seed ----
+data/
+phase2/data/
+
+# ---- submission artifacts: rebuild via export_phase2.py / make_pdf.mjs ----
+AMS1910_Phase2*.zip
+*.pdf
+*.html
+
+# ---- course docs (not ours to publish) ----
+Phase 2- Dataset Description.pdf
+Proposal Manual.pdf
+Proposal_req.md
+
+# ---- python ----
+__pycache__/
+*.pyc
+
+# ---- node ----
+node_modules/
+
+# ---- misc ----
+.env
+*.log
+*.svg
+
+# phase2 node symlink (created by mermaid-cli; points to frontend-preview)
+phase2/node_modules
+proposal-final.html
+phase2/PHASE2_REPORT.html
+phase2/diagram_page.html
+phase2/diagram.svg
