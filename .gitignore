@@ -34,3 +34,9 @@ proposal-final.html
 phase2/PHASE2_REPORT.html
 phase2/diagram_page.html
 phase2/diagram.svg
+
+# ---- phase 3 (regenerable figures + local-only files) ----
+charts_phase3/
+phase3/node_modules
+DataProject_Phase2.zip
+data-science-project-scripts.zip
