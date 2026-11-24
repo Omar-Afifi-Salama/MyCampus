@@ -225,8 +225,7 @@ children.push(numbered("nums", "Honest zeros we report proudly. ",
   + "p=0.31) — because MNAR already removed the low scores that would trigger it."));
 
 // ---------- 2. methodology ---------------------------------------------------
-children.push(h1("2.  Methodology and statistical rules"));
-children.push(h2("2.1  Data source and layers"));
+children.push(h1("2.  Methodology and statistical rules"));children.push(h2("2.1  Data source and layers"));
 children.push(p("Primary source: data/cleaned/ (the repaired layer, 12 tables). The pristine layer "
   + "(data/clean/) is used exactly twice: as the truth for the MNAR inflation measurement and the "
   + "missingness staircase. Raw-vs-cleaned repair counts belong to the Phase 2 report and are not repeated here."));
@@ -252,7 +251,9 @@ tbl("Test choice by claim type (all p-values computed in-house — no scientific
     ["Ordinal outcome, two groups", "Mann-Whitney U", "median-scale claims need rank tests"],
     ["Monotone association", "Spearman ρ", "robust to skew and ties; Pearson reported alongside where useful"],
   ], [2400, 1900, 4460]);
-children.push(p("The p-value machinery is implemented in eda/tests.py (≈150 lines, pure Python): chi-square "
+children.push(p("Every claim in this report drives something — a flag, a screen, an equity statement — "
+  + "so each one is tested: a claim that drives action has to be shown to be more than noise. "
+  + "The p-value machinery is implemented in eda/tests.py (≈150 lines, pure Python): chi-square "
   + "upper-tail via the regularized incomplete gamma, t and F via the regularized incomplete beta, "
   + "Mann-Whitney via the tie-corrected normal approximation. The self-test reproduces 7/7 published "
   + "reference values to 4 decimals (run with --selftest). We do this on purpose: every number is auditable."));
@@ -286,6 +287,9 @@ tbl("The twelve tables (rows on the cleaned layer; bracket = rows the cleaner re
 
 // ---------- 4. univariate + MNAR ---------------------------------------------
 children.push(h1("4.  Univariate analysis and the MNAR integrity check"));
+children.push(p("Before deciding anything, we looked at each table on its own — you cannot call a dip "
+  + "a dip without knowing the level. This pass also settles how much to trust the averages later, "
+  + "because the missing scores turn out to have a shape of their own."));
 children.push(p("People. Prior GPA averages 2.69 (median 2.70, SD 0.62) — a symmetric entering cohort. "
   + "IMD band has median 5 and mode 5 (1 = most deprived). 60.9% of students commute; the commute median is "
   + "33 minutes (mean 29.4 — a long right tail of far commuters)."));
@@ -323,7 +327,9 @@ tbl("Missing scores by term (share of that term's submission rows with a NULL sc
 
 // ---------- 5. behaviour -> outcome --------------------------------------------
 children.push(h1("5.  Behavior → outcome: engagement, attendance, ability"));
-children.push(p("The C1 grid crosses attendance terciles with clicks terciles; the marginals are the story. "
+children.push(p("The whole early-warning idea rests on one question: do attendance and clicks actually "
+  + "separate the students who pass from the ones who don't? If they don't, there is nothing to warn "
+  + "anyone about. The C1 grid crosses attendance terciles with clicks terciles; the marginals are the story. "
   + "Pass-any rises 84.12% → 91.93% → 95.01% across attendance terciles, and 74.28% → 94.17% → 98.70% across "
   + "clicks terciles. The clicks gradient is steeper — and it survives controls for prior ability."));
 children.push(p("Ability alone is not the explanation, but it is not nothing either. Clicks and prior GPA "
@@ -340,7 +346,9 @@ children.push(p("Formally: marks differ across attendance terciles (Kruskal-Wall
 
 // ---------- 6. early warning + prediction ----------------------------------------
 children.push(h1("6.  Early warning and week-by-week prediction"));
-children.push(p("The backtest fits, at every week w, a linear model on as-of-week constructs (attendance so "
+children.push(p("Describing last term is nice; saying something useful this week is the point. So the "
+  + "models were tested the hard way — trained on the old terms, predicting a term they had never seen. "
+  + "The backtest fits, at every week w, a linear model on as-of-week constructs (attendance so "
   + "far, mean clicks, regularity, score so far, graded ratio) on three training terms, and predicts final "
   + "marks on the held-out term 2025B. The band (±1.96× training residual SD) narrows from ±38.5 marks at "
   + "week 1 to ±0.1 at week 12, with coverage between 95.9% and 96.8% the whole way — the interval stays honest. "
@@ -359,7 +367,9 @@ children.push(p("And a negative result we keep: the Phase 2 score-drop flag (las
 
 // ---------- 7. equity --------------------------------------------------------------
 children.push(h1("7.  Equity: the IMD gradient"));
-children.push(p("Pass-any falls from 90.31% in bands 1-3 to 85.90% in bands 8-10 — a pooled gap of 4.41 pp. "
+children.push(p("Serving everyone on average can still mean failing a specific band, and the overall "
+  + "outcome mix would never show it — so the equity question gets its own section. "
+  + "Pass-any falls from 90.31% in bands 1-3 to 85.90% in bands 8-10 — a pooled gap of 4.41 pp. "
   + "Withdrawal runs the other way: 1.19% in band 1 vs 4.71% in band 10 — deprivation shows up first as "
   + "leaving, not as failing. The chi-square confirms the outcome × band association is not noise "
   + "(χ²=88.1, p<0.0001) but Cramér's V=0.052 says it is a weak association; the Spearman check agrees "
@@ -369,7 +379,9 @@ figure("D1_pass_rate_by_imd", "Pass-any by IMD band (1 = most deprived). A gentl
 
 // ---------- 8. temporal --------------------------------------------------------------
 children.push(h1("8.  Temporal patterns: weeks, the reading week, and deadlines"));
-children.push(p("Attendance does NOT decay in this world: it holds 84.5-84.9% in every lecture week "
+children.push(p("Support only helps if it lands in the right week, so this section asks when things "
+  + "happen — and its first finding is an honest null. "
+  + "Attendance does NOT decay in this world: it holds 84.5-84.9% in every lecture week "
   + "(n=697,598 rows). We looked for the classic week-8 slump and found a flat line — in a synthetic world "
   + "that is by construction, and we say so rather than invent a trend. Week 7 has no lectures (reading week), "
   + "so it is absent from the series."));
@@ -389,7 +401,8 @@ children.push(p("Timeliness: the schema stores week_due, not a due date, so we d
 
 // ---------- 9. segmentation ------------------------------------------------------------
 children.push(h1("9.  Segmentation: departments, session types, credit weights"));
-children.push(p("Departments differ, modestly. Pass-any spans 86.55% (MTH) to 93.47% (ART); engineered marks "
+children.push(p("Campus averages hide where problems concentrate, and a support budget has to be aimed "
+  + "somewhere. Departments differ, modestly: pass-any spans 86.55% (MTH) to 93.47% (ART); engineered marks "
   + "span 33.88 (MTH) to 39.82 (ART). Kruskal-Wallis confirms the mark differences (H=241.6, p<0.0001) with "
   + "η²_H=0.008 — real, small. The hardest module league from Phase 2 (BIO205 mean 56.5) is a module story, "
   + "not a department-wide one."));
@@ -405,7 +418,8 @@ children.push(p("Labs are not different from lectures: present/late/absent share
 
 // ---------- 10. wellbeing ---------------------------------------------------------------
 children.push(h1("10.  Wellbeing: sleep, stress, and the device fix"));
-children.push(p("Deadline weeks cost 0.38 h of sleep (6.93 → 6.55 h; Welch t=−49.6, p<0.0001, Cohen's d=−0.41 — "
+children.push(p("Grades are not the only cost of deadline pressure. "
+  + "Deadline weeks cost 0.38 h of sleep (6.93 → 6.55 h; Welch t=−49.6, p<0.0001, Cohen's d=−0.41 — "
   + "small-to-moderate), and the pre-deadline week already shows −0.25 h. Mood and stress medians hold at 3 "
   + "vs 3 — but the Mann-Whitney rank shift in deadline weeks is real (rank-biserial 0.199, p<0.0001): the "
   + "middle holds while the tail hardens. This is why we test ordinal scales on ranks and report the median "
@@ -435,17 +449,25 @@ children.push(bullet("Multiple comparisons. ", "Eleven named tests at α=0.05; a
 children.push(bullet("Live-term predictions. ", "The week-8 predicted marks run low because MNAR nulls make "
   + "score-so-far conservative; use the p(pass) ranking and the standing distribution, not the raw level."));
 
-// ---------- 12. recommendations --------------------------------------------------------------
-children.push(h1("12.  Recommendations for Phase 4 (dashboards)"));
-children.push(bullet("Student screen. ", "Lead with the standing (median 61) and the prediction band; show "
-  + "the attendance and clicks tercile position vs class — the gradient is the actionable signal."));
-children.push(bullet("Instructor screen. ", "Rank by live p(pass) (4,806 below 0.5 at week 8); show the "
-  + "week-6 deadline wall and the sleep dip as workload context; drop the score-drop flag or re-derive it "
-  + "on raw scores."));
-children.push(bullet("College screen. ", "The 4.41 pp IMD gap and the withdrawal gradient (1.19% → 4.71%) "
-  + "are the equity story; the module league and department spread support moderation conversations."));
-children.push(bullet("Data-quality ledger on every screen. ", "Carry the MNAR counter (48.1%), the flagged "
-  + "ART230 anomaly, and the n<30 suppression rule so no chart lies by omission."));
+// ---------- 12. what the dashboard takes from this ----------------------------
+children.push(h1("12.  What the dashboard takes from this"));
+children.push(p("Everything above was chosen to earn its place on a screen, so this closing section "
+  + "just points back at the findings. For the student, the screen should lead with the two numbers "
+  + "that answer \"should I worry this week\": their current standing (median 61 in the live term) and "
+  + "the prediction band around their final mark, both from the week-8 models. Next to it, their "
+  + "attendance and clicks position against the class terciles — the Section 5 gradient is the one "
+  + "signal a student can act on tonight, and the sleep timeline sets expectations before deadline "
+  + "weeks 6 and 12."));
+children.push(p("For the instructor, the useful view is a ranking, not an average: the live p(pass) list "
+  + "(4,806 of 8,000 enrollments below 0.5 at week 8), with the week-6 deadline wall and the sleep dip "
+  + "alongside as workload context. The score-drop flag should be dropped or re-derived on raw scores — "
+  + "Section 6 showed it watching a sanitized world."));
+children.push(p("For the college, the equity finding is the headline: the 4.41 pp IMD gap, withdrawal "
+  + "running 1.19% → 4.71% across bands, and the module league and department spread for moderation "
+  + "conversations."));
+children.push(p("One rule travels with all three screens: never show a cell with fewer than 30 students, "
+  + "and keep the missing-scores counter (48.1%) visible — a chart that hides its own gaps is not "
+  + "honest, and this report exists so the dashboard cannot lie by omission."));
 
 // ---------- appendix --------------------------------------------------------------------------
 children.push(h1("Appendix A.  Reproducibility"));
