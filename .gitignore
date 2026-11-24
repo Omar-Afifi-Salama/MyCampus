@@ -9,6 +9,7 @@ phase2/data/
 # ---- submission artifacts: rebuild via export_phase2.py / make_pdf.mjs ----
 AMS1910_Phase2*.zip
 *.pdf
+*.docx
 *.html
 
 # ---- course docs (not ours to publish) ----
