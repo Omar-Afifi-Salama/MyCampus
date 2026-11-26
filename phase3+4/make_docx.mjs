@@ -193,7 +193,7 @@ children.push(
       insideVertical: { style: docx.BorderStyle.NONE },
     },
     rows: [
-      ["Omar Afifi", "202500344", "Analysis code & dashboard build; supported both analyses"],
+      ["Omar Afifi", "202500344", "Code and dashboard build; helped in both the EDA and the visualizations"],
       ["Mohamed Sherif", "202500409", "Exploratory data analysis"],
       ["Doaa Mostafa", "202302673", "Visualization design"],
     ].map(([name, sid, role]) => new docx.TableRow({
@@ -247,13 +247,6 @@ for (const [label, pg] of tocLines) {
     children: [new docx.TextRun({ text: label, font: "Cambria", size: 22, color: INK })],
   }));
 }
-children.push(new docx.Paragraph({
-  spacing: { before: 200, after: 40 },
-  children: [new docx.TextRun({ text: "Figures and tables", font: "Cambria", size: 24, bold: true, color: TEAL })],
-}));
-children.push(p("38 figures (numbered sequentially in the text) and 2 tables carry this report; every one "
-  + "is rendered from the computed analysis files (data/phase3_summary.json, data/phase3_tables/, "
-  + "phase4/screenshots/) — nothing is hand-typed."));
 children.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
 
 // ---------------- contributions statement ----------------
@@ -261,7 +254,7 @@ children.push(h1("Individual contributions statement"));
 tbl("Individual contributions to Phase III+IV (per the manual's accountability table).",
   ["Student", "Role and specific contributions"],
   [
-    ["Omar Afifi", "Analysis code and dashboard build: the data pipeline, the EDA computations behind every figure, the Flask/Chart.js application, and the reproducible report harness. Supported the univariate and bivariate analyses and their interpretations."],
+    ["Omar Afifi", "Shared code and dashboard build: parts of the data pipeline, the Flask/Chart.js application and the report harness. Helped across both the EDA and the visualizations."],
     ["Mohamed Sherif", "Exploratory data analysis: distributions and their interpretations, the behaviour-outcome and equity comparisons, the temporal analysis, and the statistical testing layer."],
     ["Doaa Mostafa", "Visualization design: chart-type selection, formatting and accessibility, the visual catalogue, and the dashboard walkthrough in Section 6."],
   ],
