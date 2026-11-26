@@ -209,6 +209,48 @@ def section_V(db, v):
                  "assignment/final pairs"),
     }
 
+    # ---- V4b: midterm vs final scatter (the manual's named key pair) -----------
+    mf = [(c["midterm"], c["final_exam"]) for c in per_en.values()
+          if "midterm" in c and "final_exam" in c]
+    mf = [(a, b) for a, b in mf if a is not None and b is not None]
+    pr_mf = pearson_with_p([x for x, _ in mf], [y for _, y in mf])
+    xs = [x for x, _ in mf]; ys = [y for _, y in mf]
+    mx = sum(xs) / len(xs); my = sum(ys) / len(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else 0.0
+    inter = my - slope * mx
+    step = max(1, len(mf) // 150)     # deterministic thinning for the render
+    V["V4b"] = {
+        "definition": ("midterm vs final-exam percentage per enrollment "
+                       "(mean of each category's graded items) with the "
+                       "least-squares trend line — the manual's named key "
+                       "pair: does midterm performance predict final-exam "
+                       "success"),
+        "n": len(mf),
+        "pearson_r": pr_mf["r"] if pr_mf else None,
+        "points": [{"x": r(x, 2), "y": r(y, 2)} for x, y in mf[::step]],
+        "trend": {"slope": r(slope, 4), "intercept": r(inter, 2)},
+    }
+
+    # ---- V7: boxplot stats for the most-enrolled modules ------------------------
+    by_mod = {}
+    for atype, dep, mod, term, sid, off, pct in rows:
+        if pct is not None:
+            by_mod.setdefault(mod, []).append(pct)
+    sizes = {m: len(vv) for m, vv in by_mod.items()}
+    top = sorted(sizes, key=lambda m: (-sizes[m], m))[:6]
+    mbox = []
+    for m in top:
+        st = _box_stats(by_mod[m])
+        if st:
+            mbox.append(dict(module=m, **st))
+    V["V7"] = {
+        "definition": ("percentage scores for the six most-enrolled modules, "
+                       "as side-by-side Tukey boxplots — the per-course "
+                       "comparison the manual asks for"),
+        "boxes": mbox,
+    }
+
     # ---- V5: contingency tables with row percentages ---------------------------
     enr = db.execute("""
         SELECT m.module_code, m.department, e.final_result, COUNT(*) AS n
@@ -238,12 +280,24 @@ def section_V(db, v):
                 "fail_pct": r(res.get("Fail", 0) / fin * 100, 2),
                 "withdrawn_pct": r(res.get("Withdrawn", 0) / fin * 100, 2),
                 "results": {k: int(x) for k, x in res.items()}})
+        # column percentages: each row's share of that result's campus total
+        tot_pa = sum(x["results"].get("Pass", 0) + x["results"].get("Distinction", 0) for x in rows_out)
+        tot_f = sum(x["results"].get("Fail", 0) for x in rows_out)
+        tot_w = sum(x["results"].get("Withdrawn", 0) for x in rows_out)
+        for x in rows_out:
+            pa = x["results"].get("Pass", 0) + x["results"].get("Distinction", 0)
+            f = x["results"].get("Fail", 0); wd = x["results"].get("Withdrawn", 0)
+            x["pass_any_col_pct"] = r(100.0 * pa / tot_pa, 2) if tot_pa else None
+            x["fail_col_pct"] = r(100.0 * f / tot_f, 2) if tot_f else None
+            x["withdrawn_col_pct"] = r(100.0 * wd / tot_w, 2) if tot_w else None
         return rows_out
     mod_rows = contingency(mods, "module")
     dep_rows = contingency(deps, "department")
     V["V5"] = {
         "definition": ("contingency tables (module x final result and "
-                       "department x final result) with row percentages — "
+                       "department x final result) with row percentages "
+                       "(within the group) and column percentages (the "
+                       "group's share of the campus total for that result) — "
                        "completed terms"),
         "by_module": mod_rows, "by_department": dep_rows,
         "note": "groups under %d enrollments are suppressed" % 30,

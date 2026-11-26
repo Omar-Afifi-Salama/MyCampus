@@ -18,7 +18,13 @@ const pngSize = (file) => {
 };
 
 let figN = 0, tabN = 0;
+const FIGS = [], TABS = [];
 const children = [];
+
+// two-pass ToC support: page numbers are extracted from the built PDF and
+// stored in phase3+4/pages.json; pass 1 renders "—", pass 2 fills them in.
+let PAGES = { toc: {}, figs: {} };
+try { PAGES = JSON.parse(fs.readFileSync("phase3+4/pages.json", "utf8")); } catch {}
 
 const p = (text, opts = {}) => new docx.Paragraph({
   children: [new docx.TextRun({ text, font: "Cambria", size: 22, color: INK, ...opts })],
@@ -87,6 +93,7 @@ const _img = (file, maxW, maxH) => {
 };
 const fig = (dir, name, caption, maxW = 470, maxH = 620) => {
   figN += 1;
+  FIGS.push({ n: figN, caption });
   children.push(_img(path.join(dir, name + ".png"), maxW, maxH));
   children.push(new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER, spacing: { after: 180 },
@@ -100,6 +107,7 @@ const shotFig = (name, caption) => fig(SHOTS, name, caption, 540, 620);
 // one dashboard chart canvas: image + numbered title; explanation follows as text
 const chart = (name, title, explanation) => {
   figN += 1;
+  FIGS.push({ n: figN, caption: title });
   const file = path.join(SHOTS, name + ".png");
   const { w, h } = pngSize(file);
   const scale = Math.min(470 / w, 1);
@@ -117,6 +125,7 @@ const chart = (name, title, explanation) => {
 
 const tbl = (caption, headers, rows, widths) => {
   tabN += 1;
+  TABS.push({ n: tabN, caption });
   const total = widths.reduce((a, b) => a + b, 0);
   children.push(new docx.Paragraph({
     spacing: { before: 160, after: 80 },
@@ -160,8 +169,10 @@ const tbl = (caption, headers, rows, widths) => {
   children.push(new docx.Paragraph({ spacing: { after: 160 }, children: [] }));
 };
 
-// ---------------- cover page ----------------
-children.push(
+// ---------------- cover page + table of contents (built last: needs pages) ----
+function buildFront() {
+const front = [];
+front.push(
   new docx.Paragraph({
     spacing: { before: 1200, after: 100 }, alignment: docx.AlignmentType.CENTER,
     children: [new docx.TextRun({ text: "AMS 1910 — INTRODUCTION TO DATA SCIENCE (FALL 2026)", font: "Cambria", size: 20, color: TEAL, bold: true })],
@@ -208,7 +219,7 @@ children.push(
     })),
   }),
   new docx.Paragraph({ spacing: { before: 300, after: 40 }, alignment: docx.AlignmentType.CENTER,
-    children: [new docx.TextRun({ text: "Instructor: Dr. Yahia Tohamy      |      Submission: November 2026", font: "Cambria", size: 20, color: GREY })] }),
+    children: [new docx.TextRun({ text: "Instructor: Dr. Yahia Tohamy      |      Submission: 26 November 2026", font: "Cambria", size: 20, color: GREY })] }),
   new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER, spacing: { after: 60 },
     children: [new docx.TextRun({
@@ -220,34 +231,86 @@ children.push(
   new docx.Paragraph({ children: [new docx.PageBreak()] }),
 );
 
-// ---------------- table of contents (static) ----------------
-children.push(h1("Table of contents"));
-const tocLines = [
-  ["Individual contributions statement", ""],
-  ["Executive summary", ""],
-  ["1.  Methodology and statistical rules", ""],
-  ["2.  Univariate analysis and distributions", ""],
-  ["      2.1  Scores: histogram, KDE, Q-Q", ""],
-  ["      2.2  Students, engagement and the live term", ""],
-  ["      2.3  The missing scores (MNAR)", ""],
-  ["3.  Bivariate and comparative analysis", ""],
-  ["      3.1  Behaviour and outcomes", ""],
-  ["      3.2  Category and department comparisons (boxplots, correlation matrix)", ""],
-  ["      3.3  Equity: the IMD gradient", ""],
-  ["      3.4  Contingency tables and the timeliness check", ""],
-  ["4.  Temporal workload analysis", ""],
-  ["5.  Prediction and calibration", ""],
-  ["6.  The dashboard: three personas, their screens and charts", ""],
-  ["      6.1  Student    6.2  Instructor    6.3  College", ""],
-  ["7.  Limitations", ""],
+// ---------------- table of contents (page numbers from pages.json, pass 2) ----
+front.push(h1("Table of contents"));
+const tocEntries = [
+  ["Individual contributions statement"],
+  ["Executive summary"],
+  ["1.  Methodology and statistical rules"],
+  ["1.1  Data source and layers"],
+  ["1.2  Measurement levels drive the statistics"],
+  ["1.3  Missing data: never imputed, always quantified"],
+  ["1.4  Tests, effect sizes and multiple comparisons"],
+  ["2.  Univariate analysis and distributions"],
+  ["2.1  The missing scores (MNAR)"],
+  ["3.  Bivariate and comparative analysis"],
+  ["3.1  Behaviour and outcomes"],
+  ["3.2  Category and department comparisons"],
+  ["3.3  Equity: the IMD gradient"],
+  ["3.4  Module league, contingency tables and the timeliness check"],
+  ["4.  Temporal workload analysis"],
+  ["5.  Prediction and calibration"],
+  ["6.  The dashboard: three personas, their charts"],
+  ["6.1  The student's charts"],
+  ["6.2  The health charts"],
+  ["6.3  The instructor's charts"],
+  ["6.4  The roster and teaching history"],
+  ["6.5  The college's charts"],
+  ["7.  Limitations"],
 ];
-for (const [label, pg] of tocLines) {
-  children.push(new docx.Paragraph({
-    spacing: { after: 60 },
-    children: [new docx.TextRun({ text: label, font: "Cambria", size: 22, color: INK })],
+for (const [label] of tocEntries) {
+  const pgn = PAGES.toc[label];
+  front.push(new docx.Paragraph({
+    tabStops: [{ type: docx.TabStopType.RIGHT, position: 8780, leader: docx.LeaderType.DOT }],
+    spacing: { after: 40 },
+    children: [new docx.TextRun({ text: label + "\t" + (pgn ? "p. " + pgn : ""), font: "Cambria", size: 22, color: INK })],
   }));
 }
-children.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
+front.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
+front.push(h1("Figures and tables"));
+const figIdxRows = [
+  ...FIGS.map((f) => ["Fig. " + f.n, f.caption.slice(0, 78) + (f.caption.length > 78 ? "…" : ""), PAGES.figs[String(f.n)] ? "p. " + PAGES.figs[String(f.n)] : "—"]),
+  ...TABS.map((t) => ["Tab. " + t.n, t.caption.slice(0, 78) + (t.caption.length > 78 ? "…" : ""), PAGES.tabs[String(t.n)] ? "p. " + PAGES.tabs[String(t.n)] : "—"]),
+];
+const idxCols = [900, 6080, 1800];
+front.push(new docx.Table({
+  columnWidths: idxCols,
+  width: { size: idxCols.reduce((a, b) => a + b, 0), type: docx.WidthType.DXA },
+  borders: {
+    top: { style: docx.BorderStyle.SINGLE, size: 4, color: "BBBBBB" },
+    bottom: { style: docx.BorderStyle.SINGLE, size: 4, color: "BBBBBB" },
+    left: { style: docx.BorderStyle.NONE }, right: { style: docx.BorderStyle.NONE },
+    insideHorizontal: { style: docx.BorderStyle.SINGLE, size: 2, color: "D9D9D9" },
+    insideVertical: { style: docx.BorderStyle.NONE },
+  },
+  rows: [
+    new docx.TableRow({
+      tableHeader: true,
+      children: ["Figure", "Caption", "Page"].map((htext, i) => new docx.TableCell({
+        width: { size: idxCols[i], type: docx.WidthType.DXA },
+        shading: { type: docx.ShadingType.CLEAR, fill: LIGHT },
+        margins: { top: 60, bottom: 60, left: 90, right: 90 },
+        children: [new docx.Paragraph({
+          children: [new docx.TextRun({ text: htext, font: "Cambria", size: 19, bold: true, color: TEAL })],
+        })],
+      })),
+    }),
+    ...figIdxRows.map((row) => new docx.TableRow({
+      children: row.map((cell, i) => new docx.TableCell({
+        width: { size: idxCols[i], type: docx.WidthType.DXA },
+        margins: { top: 50, bottom: 50, left: 90, right: 90 },
+        children: [new docx.Paragraph({
+          children: [new docx.TextRun({ text: String(cell), font: "Cambria", size: 19, color: INK })],
+        })],
+      })),
+    })),
+  ],
+}));
+front.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
+return front;
+}
+
+// ---------------- contributions statement ----------------
 
 // ---------------- contributions statement ----------------
 children.push(h1("Individual contributions statement"));
@@ -599,6 +662,9 @@ children.push(bullet("Live-term predictions. ", "Predicted marks run low because
   + "conservative; the p(pass) ranking and the standing median are the fairer outputs."));
 children.push(bullet("Late group is empty. ", "The timeliness comparison cannot show a difference because "
   + "no submission is late; reported as the null it is."));
+
+// ---------------- assemble: front (cover/toc/index) + body ----------------
+children.unshift(...buildFront());
 
 // ---------------- document ----------------
 const doc = new docx.Document({

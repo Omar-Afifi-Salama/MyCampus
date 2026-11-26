@@ -387,4 +387,50 @@ def render_phase3(S, save, _style):
                "% of completed enrollments")
         save(fig, "V5_contingency_stacked.png")
 
+    # ---- V4b: midterm vs final scatter with trend line --------------------------------
+    if S.get("V", {}).get("V4b"):
+        V4b = S["V"]["V4b"]
+        pts = V4b["points"]
+        fig, ax = plt.subplots(figsize=(6.4, 4.6))
+        xs = [x["x"] for x in pts]; ys = [x["y"] for x in pts]
+        ax.scatter(xs, ys, s=14, color=BLUE, alpha=0.45)
+        tr = V4b["trend"]
+        ax.plot([0, 100], [tr["intercept"], tr["intercept"] + tr["slope"] * 100],
+                "--", color=RED, lw=2,
+                label="r = %s (n = %d)" % (V4b["pearson_r"], V4b["n"]))
+        ax.set_xlim(0, 100); ax.set_ylim(0, 100)
+        _style(ax, "Midterm vs final-exam score (per enrollment)",
+               "midterm (%)", "final exam (%)")
+        ax.legend(fontsize=8, frameon=False, loc="upper left")
+        save(fig, "V4b_midterm_final_scatter.png")
+
+    # ---- V7: module boxplots (six most-enrolled modules) --------------------------------
+    if S.get("V", {}).get("V7"):
+        boxes = S["V"]["V7"]["boxes"]
+        stats = [dict(label=x["module"], med=x["med"], q1=x["q1"], q3=x["q3"],
+                      whislo=x["whislo"], whishi=x["whishi"], fliers=[]) for x in boxes]
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.bxp(stats, showfliers=False, patch_artist=True,
+               boxprops=dict(facecolor=LIGHT, color=BLUE),
+               medianprops=dict(color=RED, lw=2),
+               whiskerprops=dict(color=BLUE), capprops=dict(color=BLUE))
+        _style(ax, "Scores across the six most-enrolled modules (side-by-side)",
+               "module", "score (%)", sum(x["n"] for x in boxes))
+        save(fig, "V7_module_boxplot.png")
+
+    # ---- U1 categorical frequency bars (gender / program) ----------------------------
+    if S.get("U", {}).get("U1"):
+        U1 = S["U"]["U1"]
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.8))
+        gen = U1["gender"]["categories"]
+        ax1.bar([x["value"] for x in gen], [x["pct"] for x in gen], color=BLUE)
+        _style(ax1, "Gender split", "", "% of students", U1["gender"]["n"])
+        prog = U1["program_top6"]["categories"]
+        ax2.bar([x["value"][:12] for x in prog], [x["pct"] for x in prog], color=GREEN)
+        ax2.tick_params(axis="x", rotation=20, labelsize=7)
+        _style(ax2, "Six largest programs", "program", "% of students",
+               U1["program_top6"]["n"])
+        fig.tight_layout()
+        save(fig, "U1_categorical_bars.png")
+
     return "PNG charts written (phase 3 sections)"
