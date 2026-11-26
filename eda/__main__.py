@@ -22,6 +22,7 @@ from .univariate import section_U
 from .temporal import section_T
 from .segments import section_S
 from .section_g import section_G
+from .section_v import section_V
 from .charts import make_charts, HAS_MPL
 from .export import export_tables
 
@@ -81,6 +82,7 @@ def main(argv=None):
     T = section_T(db, v)
     S = section_S(db, v)
     G = section_G(db, v, ctx)
+    Vv = section_V(db, v)
 
     summary = {
         "meta": {
@@ -104,7 +106,7 @@ def main(argv=None):
             },
         },
         "B": B, "C": C, "D": D, "E": E,
-        "U": U, "T": T, "S": S, "G": G,
+        "U": U, "T": T, "S": S, "G": G, "V": Vv,
     }
 
     out_path = args.out

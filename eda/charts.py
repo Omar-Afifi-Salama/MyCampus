@@ -18,8 +18,10 @@ except Exception:  # noqa: BLE001 — graceful: PNGs simply never happen
     HAS_MPL = False
 
 DPI = 300
-BLUE, GREEN, RED, PURPLE, ORANGE, GREY = ("#3b6ea5", "#4d8f5f", "#b04a4a",
-                                          "#7b5ea7", "#d07a3a", "#8a8f98")
+# Okabe-Ito derived palette: colorblind-safe, consistent across every figure
+BLUE, GREEN, RED, PURPLE, ORANGE, GREY = ("#0072B2", "#009E73", "#D55E00",
+                                          "#CC79A7", "#E69F00", "#7F7F7F")
+LIGHT = "#bbd5ea"  # light tint of BLUE for box fills
 
 
 def _style(ax, title, xlabel=None, ylabel=None, n_note=None):

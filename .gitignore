@@ -46,3 +46,6 @@ data-science-project-scripts.zip
 phase4/screenshots/
 phase4/node_modules
 !dashboard-recreation/frontend/index.html
+
+# ---- merged phase 3+4 report artifacts ----
+phase3+4/node_modules
