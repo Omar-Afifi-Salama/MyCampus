@@ -41,3 +41,7 @@ charts_phase3/
 phase3/node_modules
 DataProject_Phase2.zip
 data-science-project-scripts.zip
+
+# ---- phase 4 (report artifacts + screenshots are regenerable) ----
+phase4/screenshots/
+phase4/node_modules
