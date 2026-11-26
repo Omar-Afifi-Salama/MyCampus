@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDIN Student Dashboard</title>
+<style>
+:root{--navy:#0a1172;--bg:#f1f3f6;--card:#fff;--ink:#202124;--mute:#5f6368;--line:#dfe3e8;--orange:#c8500a;--red:#b3261e;--amber:#9a6700;--blue:#1b4fb8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Lato,"Segoe UI",system-ui,sans-serif}
+button{font:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{background:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 28px}
+img{max-width:100%}header img{height:48px}.landing img{height:72px;width:auto}.logo-fallback{font-weight:800;color:var(--navy);font-size:22px}
+.chip{display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px 8px;border-radius:24px}
+.av{width:38px;height:38px;border-radius:8px;background:var(--orange);color:#fff;display:grid;place-items:center;font-weight:700}
+nav{background:var(--navy);padding:0 28px;display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:14px 16px;font-weight:600}nav a.on,nav a:hover{background:rgba(255,255,255,.15)}
+main{max-width:1100px;margin:24px auto;padding:0 20px}h1{font-size:26px;margin:0 0 16px}h2{font-size:18px;margin:0 0 12px}
+.card{background:var(--card);border-radius:8px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.landing{min-height:100vh;display:grid;place-content:center;gap:28px;text-align:center;padding:24px}
+.role{padding:36px 28px;font-size:20px;font-weight:700;border:2px solid transparent;color:var(--navy)}.role:hover{border-color:var(--navy)}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;max-width:760px}
+input{font:inherit;padding:10px 12px;border:1px solid #9aa0a6;border-radius:6px;width:100%;max-width:320px}
+.btn{background:var(--navy);color:#fff;border:0;padding:10px 20px;border-radius:6px;font-weight:700}
+.alert{border-left:5px solid;padding:10px 14px;margin-bottom:10px;background:#fff;border-radius:4px}
+.alert.danger{border-color:var(--red)}.alert.warn{border-color:#e0a100}.alert.info{border-color:var(--blue)}
+.alert b{display:block}.alert small{color:var(--mute)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs button{background:none;border:0;padding:10px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}.tabs .on{color:var(--ink);border-color:var(--blue)}
+.course{padding:0;overflow:hidden;cursor:pointer;border:0;text-align:left}.course .ph{height:104px;position:relative}.course .ph img{width:100%;height:100%;object-fit:cover;position:absolute}
+.course .tx{padding:14px 16px}.course small{color:var(--mute)}.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eef1ff;color:var(--navy);margin-top:6px}
+.badge.bad{background:#fde8e6;color:var(--red)}
+#panel{position:fixed;right:20px;top:70px;width:320px;z-index:5}#panel dt{color:var(--mute);font-size:13px}#panel dd{margin:0 0 8px}
+.hide{display:none}.muted{color:var(--mute)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:16px 0}
+.tile{text-align:left;border:2px solid transparent;color:var(--ink)}.tile:hover,.tile.on{border-color:var(--navy)}.tile b{font-size:28px;display:block;color:var(--navy)}
+.cv{position:relative;height:260px}.cm{margin:10px 0 0;color:var(--mute)}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:20px;margin-top:20px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}tbody tr{cursor:pointer}tbody tr:hover{background:#f5f7ff}
+.banner{padding:12px 16px;border-radius:6px;margin:12px 0;font-weight:600}.banner.danger{background:#fde8e6;color:var(--red)}.banner.warn{background:#fff3cd;color:var(--amber)}
+.bar{height:18px;background:#e3e6ee;border-radius:9px;overflow:hidden;display:flex}.bar i{display:block}
+.tgt:hover,.tgt.on{border-color:var(--navy)!important}
+.tiles .card span{display:block}.tiles .card b{margin:10px 0 6px;line-height:1.15}.stat{padding:22px 24px}.stat span{color:var(--mute);font-weight:600}.stat b{display:block;font-size:34px;color:var(--navy)}.stat small{color:var(--mute)}
+</style><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script></head><body><div id="app"></div>
+<script>
+const $=s=>document.querySelector(s), esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let me=JSON.parse(sessionStorage.getItem("me")||"null"), nature=[];
+const api=u=>fetch(u).then(r=>{if(!r.ok)throw r.status;return r.json()});
+const logo=`<img src="/assets/edin_logo.png" alt="EDIN Education & Innovation Campus" onerror="this.outerHTML='<span class=logo-fallback>EDIN</span>'">`;
+const hue=id=>[...String(id)].reduce((a,c)=>a*31+c.charCodeAt(0),7)%360;
+const pic=id=>{const h=hue(id),f=nature.length?nature[hue(id)*7%nature.length]:null;return`<div class="ph" style="background:linear-gradient(135deg,hsl(${h},35%,38%),hsl(${(h+50)%360},40%,60%))">${f?`<img src="/assets/nature/${esc(f)}" alt="" onerror="this.remove()">`:""}</div>`};
+function shell(page,body){const ini=(me.first_name[0]+(me.last_name||"")[0]).toUpperCase();
+ const L=[["home","Home"],["courses","Courses"],["health","Health & wellbeing"],["status","Status"]];
+ $("#app").innerHTML=`<header><a href="#/home">${logo}</a><button class="chip" id="chip" aria-expanded="false"><span class="av">${esc(ini)}</span><b>${esc(me.first_name)} ${esc(me.last_name)}</b></button></header>
+ <nav>${L.map(([k,t])=>`<a href="#/${k}" class="${k==page?"on":""}">${t}</a>`).join("")}</nav>
+ <div id="panel" class="card hide"><h2>Your profile</h2><dl>${[["Full name",me.first_name+" "+me.last_name],["Student ID",me.student_id],["Program",me.program],["Cohort year",me.cohort_year],["Prior GPA",me.prior_gpa]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??"—")}</dd>`).join("")}</dl><button class="btn" onclick="logout()">Sign out</button></div>
+ <main>${body}</main>`;
+ $("#chip").onclick=e=>{const p=$("#panel");p.classList.toggle("hide");e.currentTarget.setAttribute("aria-expanded",!p.classList.contains("hide"))}}
+function logout(){sessionStorage.clear();me=null;location.hash="#/"}
+const soon=(t)=>`<div class="card"><h1>${t}</h1><p class="muted">This page is built in a later stage.</p></div>`;
+
+const R={
+ "":()=>{$("#app").innerHTML=`<div class="landing"><div>${logo}<h1 style="margin-top:16px">Academic Performance Dashboard</h1><p class="muted">Choose how you want to sign in.</p></div>
+  <div class="roles"><button class="card role" onclick="location.hash='#/login'">Student</button><button class="card role" onclick="location.hash='#/ilogin'">Instructor</button><button class="card role" onclick="location.hash='#/soon'">College</button></div></div>`},
+ soon:()=>{$("#app").innerHTML=`<div class="landing"><div>${logo}<h1>Coming soon</h1><p class="muted">This view isn't ready yet.</p></div><div><button class="btn" onclick="location.hash='#/'">Back</button></div></div>`},
+ login:()=>{$("#app").innerHTML=`<div class="landing"><div class="card" style="text-align:left;min-width:300px">${logo}<h1 style="margin-top:12px">Student sign in</h1><label for="sid">Student ID</label><br><input id="sid" placeholder="e.g. S0043" autofocus>
+  <p id="err" class="muted" role="alert"></p><button class="btn" id="go">Sign in</button> <button class="btn" style="background:#5f6368" onclick="location.hash='#/'">Back</button></div></div>`;
+  const go=async()=>{try{me=await api("/api/login/"+encodeURIComponent($("#sid").value.trim()));sessionStorage.setItem("me",JSON.stringify(me));location.hash="#/home"}catch{$("#err").textContent="We couldn't find that student ID. Check it and try again."}};
+  $("#go").onclick=go;$("#sid").onkeydown=e=>{if(e.key=="Enter")go()}},
+ home:async()=>{shell("home",`<h1>Welcome, ${esc(me.first_name)}</h1><p class="muted">Loading your alerts…</p>`);
+  const h=await api("/api/home/"+me.student_id);
+  shell("home",`<h1>Welcome, ${esc(me.first_name)}</h1><div class="grid" style="grid-template-columns:2fr 1fr;align-items:start"><section><h2>Alerts · week ${h.week}</h2>
+   ${h.alerts.length?h.alerts.map(a=>`<div class="alert ${a.level}"><b>${esc(a.kind)}${a.course?" · "+esc(a.course):""}</b>${esc(a.text)}</div>`).join(""):'<div class="card">Nothing needs your attention right now.</div>'}</section>
+   <aside class="card"><h2>Quick stats</h2><p><b>${h.credits_done}</b> credits completed</p><p><b>${esc(me.prior_gpa??"—")}</b> prior GPA</p><h2>This term</h2>${h.in_progress.map(c=>`<p>${esc(c)}</p>`).join("")||'<p class="muted">No active courses.</p>'}</aside></div>`)},
+ courses:async()=>{shell("courses",`<h1>My courses</h1><p class="muted">Loading…</p>`);
+  const cs=await api("/api/courses/"+me.student_id),terms=[...new Map(cs.map(c=>[c.term_id,c.term_name])).entries()];
+  const cur=(cs.find(c=>c.current)||{}).term_id||"all";
+  const draw=t=>{const L=cs.filter(c=>t=="all"||c.term_id==t);
+   $("main").innerHTML=`<h1>My courses</h1><div class="tabs"><button data-t="all" class="${t=="all"?"on":""}">All</button>${terms.map(([i,n])=>`<button data-t="${esc(i)}" class="${t==i?"on":""}">${esc(n)}</button>`).join("")}</div>
+   <div class="grid">${L.map(c=>`<button class="card course" onclick="location.hash='#/course/${esc(c.offering_id)}'">${pic(c.offering_id)}<div class="tx"><b>${esc(c.title)}</b><br><small>${esc(c.code)} · ${esc(c.term_name)}</small><br>
+    ${c.standing!=null?`<span class="badge ${c.standing<60&&c.current?"bad":""}">${c.standing}% so far</span>`:`<span class="badge">${esc(c.final_result||"No grades yet")}</span>`}</div></button>`).join("")||'<p class="muted">No courses in this term.</p>'}</div>`;
+   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>draw(b.dataset.t))};draw(cur)},
+};
+Chart.defaults.maintainAspectRatio=false;Chart.defaults.font.family="Lato,'Segoe UI',sans-serif";
+const NAVY="#0a1172",BLUE="#1b4fb8",ORG="#c8500a",GREY="#9aa0a6",LIGHT="#9db8dd",CH={};
+function ch(id,cfg){if(CH[id])CH[id].destroy();CH[id]=new Chart(document.getElementById(id),cfg)}
+const ax=(x,y)=>({x:{title:{display:!!x,text:x}},y:{title:{display:!!y,text:y},beginAtZero:true}});
+const cap=(n,t,c)=>`<figure class="card" style="margin:0"><h2>Figure ${n}: ${t}</h2><div class="cv"><canvas id="f${n}" role="img" aria-label="${t}"></canvas></div><p class="cm">${c}</p></figure>`;
+const med=a=>{a=a.filter(v=>v!=null).sort((x,y)=>x-y);return a.length?(a[a.length>>1]+a[(a.length-1)>>1])/2:null};
+const avg=a=>{a=a.filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+function hist(id,counts,mark,xl,color,lab="You"){ch(id,{type:"bar",data:{labels:counts.map((_,i)=>`${i*10}–${i*10+10}`),datasets:[{data:counts,backgroundColor:color||LIGHT}]},
+ options:{plugins:{legend:{display:false}},scales:ax(xl,"Number of students")},plugins:[{id:"m",afterDatasetsDraw(c){if(mark==null)return;const a=c.chartArea,x=a.left+mark/100*(a.right-a.left),g=c.ctx;g.save();g.strokeStyle=ORG;g.lineWidth=3;g.beginPath();g.moveTo(x,a.top);g.lineTo(x,a.bottom);g.stroke();g.fillStyle=ORG;g.font="bold 12px sans-serif";g.fillText(lab,x+5,a.top+12);g.restore()}}]})}
+const verdict=(i)=>{if(i.pct==null)return"You have no grade for this item yet.";const m=i.class_median;
+ if(m<60)return`This was hard for everyone: the class median was ${m}%. Your ${i.pct}% ${i.pct>=m?"beat":"was close to"} it.`;
+ return i.pct<m?`The class did well here (median ${m}%) and you scored ${i.pct}%, so this one is on your own prep. Review it.`:`You scored ${i.pct}%, at or above the class median of ${m}%.`};
+
+R.course=async()=>{const oid=location.hash.split("/")[2];shell("courses",`<p class="muted">Loading course…</p>`);
+ const d=await api(`/api/course/${me.student_id}/${oid}`),st=d.standing,perf=st==null?"—":st+"%";
+ const I=d.items,gi=I.filter(i=>i.pct!=null);
+ shell("courses",`<p><a href="#/courses">← My courses</a></p><div class="card"><h1 style="margin:0">${esc(d.title)}</h1><p class="muted" style="margin:4px 0 0">${esc(d.code)} · ${esc(d.term)} · ${esc(d.instructor||"Instructor not listed")}${d.current?" · week "+d.week:" · past term"}</p>
+  ${d.next_sessions.length?`<p style="margin:8px 0 0">Next sessions: ${d.next_sessions.map(s=>`week ${s.week}${s.date&&s.date!="nan"?" ("+esc(s.date)+")":""}, ${esc(s.type)}`).join("; ")}</p>`:""}</div>
+  <div class="tiles"><button class="card tile" data-k="all"><span>Grade so far</span><b>${+d.earned.toFixed(1)} / ${d.graded_weight}%</b>of ${d.total_weight}% total weight</button>
+  <button class="card tile" data-k="all"><span>Performance on graded work</span><b>${perf}</b>of the ${d.graded_weight}% graded</button>
+  <button class="card tile" data-k="quiz"><span>Quizzes done</span><b>${d.quizzes[0]} of ${d.quizzes[1]}</b></button>
+  <button class="card tile" data-k="assignment"><span>Assignments done</span><b>${d.assignments[0]} of ${d.assignments[1]}</b></button></div>
+  <div id="detail" class="card hide"></div>
+  <div class="two" id="charts"></div>
+  <div class="card" style="margin-top:20px"><h2>What do I need on the rest?</h2><p class="muted">Click a target to see a roadmap: the score you need on each remaining assessment.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+  ${[60,70,80,90].map(t=>{const rest=d.total_weight-d.graded_weight,n=rest>0?(t-d.earned)/rest*100:null;return`<button class="card tgt" data-t="${t}" style="box-shadow:none;border:2px solid var(--line);text-align:left"><b>${t}% final</b><br>${n==null?"No work left":n<=0?"Already secured":n>100?"Out of reach":Math.ceil(n)+"% needed on average"}</button>`}).join("")}</div><div id="road"></div></div>
+  <p class="muted">Class averages only include scores that were recorded. Low scores are more likely to be missing, so real averages may be a little lower.</p>`);
+ const restI=d.items.filter(i=>i.pct==null).sort((a,b)=>a.week-b.week);
+ document.querySelectorAll(".tgt").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tgt").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+  const T=+b.dataset.t,rest=d.total_weight-d.graded_weight,n=rest>0?(T-d.earned)/rest*100:null;let h;
+  if(n==null)h="<p>No work is left in this course.</p>";
+  else if(n<=0)h=`<p><b>You have already secured ${T}%.</b> You hold ${+d.earned.toFixed(1)} points before the remaining work, so keep going and aim higher.</p>`;
+  else if(n>100)h=`<p><b>${T}% is out of reach.</b> Even 100% on everything left gives a best possible final grade of ${(d.earned+rest).toFixed(1)}%. Try a lower target.</p>`;
+  else{let cum=d.earned;h=`<h2 style="margin-top:16px">Roadmap to ${T}%</h2><p>You need an average of <b>${Math.ceil(n)}%</b> on the remaining ${+rest.toFixed(1)}% of the course. If you score about that on every item:</p>
+   <table><thead><tr><th>Assessment<th>Due<th>Weight<th>Score needed<th>Points earned<th>Course total after it</tr></thead><tbody style="cursor:default">${restI.map(i=>{const g=i.weight*n/100;cum+=g;return`<tr><td>${esc(i.type)} ${i.no??""}${i.status=="missing"?' <span class="badge bad">overdue</span>':""}<td>week ${i.week}<td>${i.weight}%<td><b>${Math.ceil(n)}%</b><td>${g.toFixed(1)}<td>${cum.toFixed(1)}%</tr>`}).join("")}</tbody></table>
+   <p class="muted">This is an equal-effort plan. If you expect to do better on some items, you can score less on others, as long as the weighted average stays at ${Math.ceil(n)}%. Heavier items matter most.</p>`}
+  $("#road").innerHTML=h})
+ const show=k=>{const L=I.filter(i=>k=="all"||i.type==k),p=$("#detail");p.classList.remove("hide");
+  p.innerHTML=`<h2>${k=="all"?"Full grading structure":k=="quiz"?"Quizzes":"Assignments"}</h2><table><thead><tr><th>Item<th>Weight<th>Due<th>Your score<th>Class median<th>Status</tr></thead><tbody>${L.map(i=>`<tr data-id="${esc(i.id)}"><td>${esc(i.type)} ${i.no??""}<td>${i.weight}%<td>week ${i.week}<td>${i.pct==null?"—":i.pct+"%"}<td>${i.class_median==null?"—":i.class_median+"%"}<td>${i.status}</tr>`).join("")}</tbody></table><p class="muted">Click an item to see how the class did.</p><div id="one"></div>`;
+  p.querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick=()=>{const i=I.find(x=>x.id==tr.dataset.id);$("#one").innerHTML=`<h2 style="margin-top:16px">${esc(i.type)} ${i.no??""}</h2><div class="cv"><canvas id="fa"></canvas></div><p class="cm">${verdict(i)}</p>`;hist("fa",i.hist,i.pct,"Score (%)")})};
+ document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tile").forEach(x=>x.classList.remove("on"));b.classList.add("on");show(b.dataset.k)});
+ // charts
+ const A=d.attendance,ab=A.absent_pct,last=gi.at(-1),first=gi[0];
+ const trend=gi.length<2?"Once you have two graded items you will see your trend here.":last.pct>first.pct+2?"You are improving: your latest score is higher than your first.":last.pct<first.pct-2?"Your latest score is lower than your first. Look at what changed.":"Your scores are steady.";
+ const pr=d.previous.filter(p=>p.avg!=null),pa=pr.length?avg(pr.map(p=>p.avg)):null;
+ const lost=+(d.graded_weight-d.earned).toFixed(1),rem=+(d.total_weight-d.graded_weight).toFixed(1);
+ $("#charts").innerHTML=cap(1,"Your score on each assessment vs the class average",trend)+cap(2,"Where you stand in the class",st==null?"No graded work yet.":`Your standing is ${st}% against a class average of ${d.class_avg}%. You are ${st>=d.class_avg?"above":"below"} average and ahead of about ${d.percentile}% of classmates.`)
+  +cap(3,"Weekly absence rate",ab==null?"No attendance recorded yet.":ab>=d.red?`You have missed ${ab}% of sessions. The instructor may bar you from the final exam.`:ab>=d.warn?`You have missed ${ab}% of sessions. Reaching ${d.red}% risks your final exam.`:`You have missed ${ab}% of sessions (${A.late} late). Keep it under ${d.warn}%.`)
+  +cap(4,"Where your course weight stands",`You earned ${+d.earned.toFixed(1)}, lost ${lost}, and ${rem} is still to come.`);
+ if(ab!=null&&ab>=d.warn)$("#charts").insertAdjacentHTML("beforebegin",`<div class="banner ${ab>=d.red?"danger":"warn"}">${ab>=d.red?"Attendance warning: ":"Attendance notice: "}${ab}% absent. ${ab>=d.red?"You may not be allowed to sit the final exam.":"At "+d.red+"% you can lose final-exam eligibility."}</div>`);
+ ch("f1",{type:"line",data:{labels:gi.map(i=>`${i.type} ${i.no??""}`),datasets:[{label:"You",data:gi.map(i=>i.pct),borderColor:NAVY,backgroundColor:NAVY,tension:.2},{label:"Class average",data:gi.map(i=>i.class_mean),borderColor:GREY,borderDash:[6,4],backgroundColor:GREY}]},options:{scales:{...ax("Assessment","Score (%)"),y:{min:0,max:100,title:{display:true,text:"Score (%)"}}}}});
+ hist("f2",d.class_hist,st,"Current standing (%)");
+  const wk=Object.keys(A.weekly);ch("f3",{type:"bar",data:{labels:wk.map(w=>"Week "+w),datasets:[{data:wk.map(w=>A.weekly[w]),backgroundColor:wk.map(w=>A.weekly[w]>=100?ORG:LIGHT)}]},options:{plugins:{legend:{display:false}},scales:{...ax("Week","Sessions missed (%)"),y:{min:0,suggestedMax:50,title:{display:true,text:"Sessions missed (%)"}}}}});
+ ch("f4",{type:"bar",data:{labels:["Course weight"],datasets:[{label:"Earned",data:[+d.earned.toFixed(1)],backgroundColor:NAVY},{label:"Lost",data:[lost],backgroundColor:ORG},{label:"Still to come",data:[rem],backgroundColor:"#d5dae6"}]},options:{indexAxis:"y",scales:{x:{stacked:true,max:d.total_weight,title:{display:true,text:"Weight (%)"}},y:{stacked:true}}}});
+};
+
+R.health=async()=>{shell("health",`<h1>Health & wellbeing</h1><p class="muted">Loading…</p>`);
+ const w=await api("/api/wellbeing/"+me.student_id);
+ if(!w.dates.length){shell("health",`<h1>Health & wellbeing</h1><div class="card"><p>You have no diary entries. The wellbeing diary is opt-in, so only students who joined it see this page.</p></div>`);return}
+ const n=14,s=avg(w.sleep.slice(-n)),a=avg(w.active.slice(-n)),ms=med(w.stress.slice(-n)),mm=med(w.mood.slice(-n)),[lo,hi]=w.band;
+ const wkAvg=(ds,vs)=>{const k=ds.map(s=>{const[y,m,dd]=s.split("-").map(Number),x=new Date(Date.UTC(y,m-1,dd));x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7));return x.toISOString().slice(0,10)}),g={};k.forEach((x,i)=>{if(vs[i]!=null)(g[x]=g[x]||[]).push(Number(vs[i]))});return k.map(x=>g[x]?avg(g[x]):null)};
+ const wsl=wkAvg(w.dates,w.sleep),wac=wkAvg(w.dates,w.active);
+ const sc=s<lo?`You average ${s.toFixed(1)} h of sleep, below the ${lo}–${hi} h range. Try to sleep more: keep a fixed bedtime and put screens away 30 minutes earlier.`:s>hi?`You average ${s.toFixed(1)} h, above ${hi} h. Oversleeping can leave you tired too. Try a steadier wake-up time.`:`You average ${s.toFixed(1)} h, inside the healthy ${lo}–${hi} h range. Keep your routine.`;
+ const ac=a<w.active_target?`You average ${Math.round(a)} active minutes a day, below the ${w.active_target}-minute goal. A short walk between classes or a quick workout would close the gap.`:`You average ${Math.round(a)} active minutes a day, meeting the ${w.active_target}-minute goal. Keep it up.`;
+ const mc=(mm<=2||ms>=4)?`Your recent mood is ${mm}/5 and stress is ${ms}/5 (medians of your last ${n} entries). Consider talking to a friend or the campus counselling service, and plan one break a day.`:`Your recent mood is ${mm}/5 and stress is ${ms}/5. Keep what is working: regular sleep, movement and breaks.`;
+ shell("health",`<h1>Health & wellbeing</h1><div class="card"><h2>Summary and advice</h2><p>${sc}</p><p>${ac}</p><p>${mc}</p><p class="muted">Advice uses your last ${n} diary entries. This is general guidance, not medical advice.</p></div>
+  <div class="tabs" style="margin-top:20px" id="rng"><button data-n="30" class="on">Last 30 days</button><button data-n="90">Last 90 days</button><button data-n="0">All entries</button></div><div class="two" id="hc"></div>`);
+ const draw=k=>{const f=x=>k?x.slice(-k):x,D=f(w.dates),S=f(w.sleep),A=f(w.active),ST=f(w.stress),M=f(w.mood),N=D.length;
+  const cnt=x=>[1,2,3,4,5].map(l=>x.filter(v=>Number(v)===l).length),c=(x,fn)=>x.filter(fn).length;
+  $("#hc").innerHTML=cap(1,"Sleep hours per night",`You averaged ${avg(S).toFixed(1)} h. ${c(S,v=>v<lo)} of ${N} nights were under ${lo} h. Dark line = weekly average (Monday to Sunday).`)
+   +cap(2,"Active (movement) minutes per day",`You averaged ${Math.round(avg(A))} min. ${c(A,v=>v<w.active_target)} of ${N} days were under the ${w.active_target}-minute goal. Dark line = weekly average.`)
+   +cap(3,"Days at each stress level",`Median stress was ${med(ST)} of 5. ${c(ST,v=>v>=4)} of ${N} days were a 4 or 5.`)
+   +cap(4,"Days at each mood level",`Median mood was ${med(M)} of 5. ${c(M,v=>v<=2)} of ${N} days were a 1 or 2.`);
+  const tx={ticks:{maxTicksLimit:8},title:{display:true,text:"Date"}},lab=D;
+  ch("f1",{type:"line",data:{labels:lab,datasets:[{label:"Sleep",data:S,borderColor:LIGHT,pointRadius:0,borderWidth:1.5},{label:"Weekly average",data:f(wsl),borderColor:NAVY,pointRadius:0,borderWidth:3,stepped:"after"},{label:"Healthy minimum",data:lab.map(()=>lo),borderColor:ORG,borderDash:[5,5],pointRadius:0},{label:"Healthy maximum",data:lab.map(()=>hi),borderColor:ORG,borderDash:[5,5],pointRadius:0}]},options:{scales:{x:tx,y:{min:0,max:12,title:{display:true,text:"Sleep (hours)"}}}}});
+  ch("f2",{type:"line",data:{labels:lab,datasets:[{label:"Active minutes",data:A,borderColor:LIGHT,pointRadius:0,borderWidth:1.5},{label:"Weekly average",data:f(wac),borderColor:NAVY,pointRadius:0,borderWidth:3,stepped:"after"},{label:"Goal",data:lab.map(()=>w.active_target),borderColor:ORG,borderDash:[5,5],pointRadius:0}]},options:{scales:{x:tx,y:{min:0,title:{display:true,text:"Active minutes"}}}}});
+  const bars=(id,x,color)=>ch(id,{type:"bar",data:{labels:["1","2","3","4","5"],datasets:[{data:cnt(x),backgroundColor:color}]},options:{plugins:{legend:{display:false}},scales:ax("Level (1 = low, 5 = high)","Number of days")}});
+  bars("f3",ST,ORG);bars("f4",M,NAVY)};
+ document.querySelectorAll("#rng button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#rng button").forEach(x=>x.classList.remove("on"));b.classList.add("on");draw(+b.dataset.n)});draw(30)};
+
+R.status=async()=>{shell("status",`<h1>Status</h1><p class="muted">Loading…</p>`);
+ const s=await api("/api/status/"+me.student_id),p=v=>Math.min(v/s.total*100,100).toFixed(1);
+ shell("status",`<h1>Status</h1><div class="card"><h2>Progress toward ${s.total} credits (${Math.round(s.credits_done/s.total*100)}% completed)</h2><div class="bar" role="img" aria-label="Credit progress"><i style="width:${p(s.credits_done)}%;background:${NAVY}"></i><i style="width:${p(s.credits_progress)}%;background:${LIGHT}"></i></div>
+  <p><b>${s.credits_done}</b> completed · <b>${s.credits_progress}</b> in progress · <b>${s.credits_left}</b> remaining</p><p class="muted">Completed = modules you passed. In progress = modules you are taking this term. Remaining = credits still needed to graduate.</p></div>
+  <div class="tiles"><div class="card"><span>Current term</span><b>${esc(s.term||"None")}</b>week ${s.week}</div><div class="card"><span>Program</span><b style="font-size:20px">${esc(s.program||"—")}</b>joined ${esc(s.cohort)}</div><div class="card"><span>Expected graduation</span><b>${esc(s.graduation||"—")}</b>${esc(s.grad_note)}</div>
+  <div class="card"><span>Results so far</span>${Object.entries(s.results).map(([k,v])=>`<p style="margin:2px 0"><b>${v}</b> ${esc(k)}</p>`).join("")||"None yet"}</div></div>
+  <div class="card"><h2>Course history</h2><table><thead><tr><th>Term<th>Course<th>Credits<th>Result</tr></thead><tbody style="cursor:default">${s.history.map(h=>`<tr><td>${esc(h.term)}<td>${esc(h.code)} ${esc(h.title)}<td>${h.credits}<td>${esc(h.result||"In progress")}</tr>`).join("")}</tbody></table></div>`)};
+
+
+// ================= INSTRUCTOR SIDE =================
+let inst=JSON.parse(sessionStorage.getItem("inst")||"null");
+function ilogout(){sessionStorage.removeItem("inst");inst=null;location.hash="#/"}
+function ishell(page,body){const ini=inst.name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();
+ const L=[["ihome","Home"],["icourses","Courses"],["ineeds","Needs attention"],["ihistory","Teaching history"]];
+ $("#app").innerHTML=`<header><a href="#/ihome">${logo}</a><button class="chip" id="chip" aria-expanded="false"><span class="av">${esc(ini)}</span><b>${esc(inst.name)}</b></button></header>
+ <nav>${L.map(([k,x])=>`<a href="#/${k}" class="${k==page?"on":""}">${x}</a>`).join("")}</nav>
+ <div id="panel" class="card hide"><h2>Your profile</h2><dl>${[["Full name",inst.name],["Instructor ID",inst.instructor_id],["Department",inst.department]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??"—")}</dd>`).join("")}</dl><button class="btn" onclick="ilogout()">Sign out</button></div><main>${body}</main>`;
+ $("#chip").onclick=e=>{const p=$("#panel");p.classList.toggle("hide");e.currentTarget.setAttribute("aria-expanded",!p.classList.contains("hide"))}}
+R.ilogin=()=>{$("#app").innerHTML=`<div class="landing"><div class="card" style="text-align:left;min-width:300px">${logo}<h1 style="margin-top:12px">Instructor sign in</h1><label for="iid">Instructor ID</label><br><input id="iid" placeholder="e.g. 12" autofocus>
+  <p id="err" class="muted" role="alert"></p><button class="btn" id="go">Sign in</button> <button class="btn" style="background:#5f6368" onclick="location.hash='#/'">Back</button></div></div>`;
+ const go=async()=>{try{inst=await api("/api/instructor/login/"+encodeURIComponent($("#iid").value.trim()));sessionStorage.setItem("inst",JSON.stringify(inst));location.hash="#/ihome"}catch{$("#err").textContent="We couldn't find that instructor ID. Check it and try again."}};
+ $("#go").onclick=go;$("#iid").onkeydown=e=>{if(e.key=="Enter")go()}};
+R.ihome=async()=>{ishell("ihome",`<p class="muted">Loading…</p>`);
+ const h=await api(`/api/instructor/${inst.instructor_id}/home`),nowC=h.courses.filter(c=>c.current).length,A=(lv,k,tx)=>`<div class="alert ${lv}"><b>${k}</b>${tx}</div>`;
+ const al=[...h.tasks.map(t=>A(t.kind=="Upload grades"?"danger":"warn",`${esc(t.kind)} · ${esc(t.course)}`,esc(t.text))),
+  ...h.risk.map(r=>A("danger",`At risk · ${esc(r.course)}`,`${r.count} student${r.count>1?"s":""} below ${h.risk_pct}%: ${r.students.map(esc).join(", ")}${r.count>5?" and "+(r.count-5)+" more":""}.`)),
+  ...h.absent.map(r=>A("danger",`Absence · ${esc(r.course)}`,`${r.count} student${r.count>1?"s":""} absent ${h.abs_red}% or more: ${r.students.map(esc).join(", ")}${r.count>5?" and "+(r.count-5)+" more":""}.`))];
+ ishell("ihome",`<div class="tiles"><div class="card stat"><span>Students you are teaching</span><b>${h.teaching_now}</b><small>in ${nowC} course${nowC==1?"":"s"} this semester, week ${h.week}</small></div>
+  <div class="card stat"><span>Students you have taught</span><b>${h.total_taught}</b><small>across all semesters</small></div></div>
+  <h2 style="margin-top:28px">Needs your attention</h2>${al.join("")||'<div class="card">Nothing needs your attention right now.</div>'}`)};
+R.icourses=async()=>{ishell("icourses",`<h1>Courses</h1><p class="muted">Loading…</p>`);
+ const cs=await api(`/api/instructor/${inst.instructor_id}/courses`),ts=termsOf(cs),c0=ts.find(x=>x[1][1])||ts[0],cur=c0?c0[0]:"all";
+ const draw=t=>{const L=cs.filter(c=>t=="all"||c.term_id==t);
+  $("main").innerHTML=`<h1>Courses</h1><div class="tabs"><button data-t="all" class="${t=="all"?"on":""}">All</button>${ts.map(([i,[n]])=>`<button data-t="${esc(i)}" class="${t==i?"on":""}">${esc(n)}</button>`).join("")}</div>
+  <div class="grid">${L.map(c=>`<button class="card course" onclick="location.hash='#/icourse/${esc(c.offering_id)}'">${pic(c.offering_id)}<div class="tx"><b>${esc(c.title)}</b><br><small>${esc(c.code)} · ${esc(c.term_name)}</small><br><small>${c.students} students${c.avg!=null?" · average "+c.avg+"%":""}</small><br>${c.at_risk?`<span class="badge bad">${c.at_risk} at risk</span>`:""}</div></button>`).join("")||'<p class="muted">No courses in this semester.</p>'}</div>`;
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>draw(b.dataset.t))};draw(cur)};
+const termsOf=cs=>[...new Map(cs.map(c=>[c.term_id,[c.term_name,c.current]])).entries()].sort((a,b)=>(b[1][1]-a[1][1])||(a[0]<b[0]?1:-1));
+const lr=p=>{const mx=avg(p.map(a=>a[0])),my=avg(p.map(a=>a[1])),sxx=p.reduce((s,a)=>s+(a[0]-mx)**2,0),b=sxx?p.reduce((s,a)=>s+(a[0]-mx)*(a[1]-my),0)/sxx:0,xs=p.map(a=>a[0]),lo=Math.min(...xs),hi=Math.max(...xs);return[{x:lo,y:my+b*(lo-mx)},{x:hi,y:my+b*(hi-mx)}]};
+const scat=(id,P,xl,yl)=>ch(id,{type:"scatter",data:{datasets:[{data:P.map(a=>({x:a[0],y:a[1]})),backgroundColor:"rgba(27,79,184,.45)"},{type:"line",data:P.length>2?lr(P):[],borderColor:ORG,pointRadius:0}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:xl}},y:{min:0,max:100,title:{display:true,text:yl}}}}});
+const spear=P=>{const rk=a=>{const s=[...a].sort((x,y)=>x-y);return a.map(v=>s.indexOf(v)+(s.filter(z=>z==v).length-1)/2)},x=rk(P.map(a=>a[0])),y=rk(P.map(a=>a[1])),mx=avg(x),my=avg(y);return x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)*y.reduce((s,v)=>s+(v-my)**2,0))};
+const csvOut=(name,head,rows)=>{const c=[head,...rows.map(r=>r.map(v=>`"${v??""}"`).join(","))].join("\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c],{type:"text/csv"}));a.download=name;a.click()};
+R.icourse=async()=>{const oid=location.hash.split("/")[2];ishell("icourses",`<p class="muted">Loading course…</p>`);
+ let d;try{d=await api(`/api/instructor/${inst.instructor_id}/course/${oid}`)}catch(e){ishell("icourses",`<div class="card"><h2>You can't open this course</h2><p>It isn't one of your offerings.</p><a href="#/icourses">← Courses</a></div>`);return}
+ const I=d.items,RS=d.roster,cs=d.class_stats,mean=cs?cs.mean:null,cw=d.week||99,done=I.filter(i=>i.done),cnt=t=>[I.filter(i=>i.type==t&&i.done).length,I.filter(i=>i.type==t).length],q=cnt("quiz"),as=cnt("assignment");
+ const up=I.filter(i=>!i.done&&i.week<=cw+2),below=mean==null?[]:RS.filter(s=>s.standing!=null&&s.standing<mean),a25=RS.filter(s=>s.absence!=null&&s.absence>=d.red),atrisk=RS.filter(s=>s.standing!=null&&s.standing<d.risk);
+ ishell("icourses",`<p><a href="#/icourses">← Courses</a></p><div class="card"><h1 style="margin:0">${esc(d.title)}</h1><p class="muted" style="margin:4px 0 0">${esc(d.code)} · ${esc(d.term)}${d.current?" · week "+d.week:" · past term"}${d.withdrawn?" · "+d.withdrawn+" withdrew":""}</p></div>
+  <div class="tiles"><button class="card tile" data-k="stu"><span>Students in class</span><b>${d.active}</b>click to list them</button>
+  <button class="card tile" data-k="w"><span>Course weight graded</span><b>${d.graded_weight} / ${d.total_weight}%</b>so far</button>
+  <button class="card tile" data-k="a"><span>Assessments done</span><b style="font-size:20px">Quizzes ${q[0]} of ${q[1]}<br>Assignments ${as[0]} of ${as[1]}</b></button>
+  <button class="card tile" data-k="up"><span>Upcoming (next 2 weeks)</span><b>${up.length}</b>not yet graded</button>
+  <button class="card tile" data-k="avg"><span>Class average</span><b>${mean==null?"—":mean+"%"}</b>${below.length} below average</button>
+  <button class="card tile" data-k="abs"><span>Absent ${d.red}% or more</span><b>${a25.length}</b>students</button></div>
+  <div id="detail" class="card hide"></div><div class="two" id="charts"></div>
+  <p class="muted">Class averages only include scores that were recorded. Low scores are more likely to be missing, so real averages may be a little lower. Click a tile again to close its list.</p>`);
+ const flag=x=>x.risk.length?`<span class="badge bad">${esc(x.risk.join(", "))}</span>`:"";
+ const students=(L,title,by)=>{const p=$("#detail");p.classList.remove("hide");
+  p.innerHTML=`<h2>${esc(title)} (${L.length})</h2><div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><input id="srch" placeholder="Search name or ID" aria-label="Search students"><button class="btn" id="csv">Export list (CSV)</button></div><div style="overflow-x:auto"><table id="ros"></table></div>`;
+  const rows=()=>{const s=$("#srch").value.toLowerCase(),F=L.filter(x=>x.name.toLowerCase().includes(s)||x.id.toLowerCase().includes(s)).sort((x,y)=>by=="abs"?(y.absence??-1)-(x.absence??-1):(x.standing??999)-(y.standing??999));
+   $("#ros").innerHTML=`<thead><tr><th>Name<th>ID<th>Standing<th>Absent<th>Items graded<th>Last submission<th>Flags</tr></thead><tbody>${F.map(x=>`<tr onclick="location.hash='#/istudent/${esc(oid)}/${esc(x.id)}'"><td><a href="#/istudent/${esc(oid)}/${esc(x.id)}">${esc(x.name)}</a><td>${esc(x.id)}<td>${x.standing==null?"—":x.standing+"%"}<td>${x.absence==null?"—":x.absence.toFixed(0)+"%"}<td>${x.done}<td>${x.last||"—"}<td>${flag(x)}</tr>`).join("")||"<tr><td colspan=7>No students match.</tr>"}</tbody>`};
+  $("#srch").oninput=rows;rows();$("#csv").onclick=()=>csvOut(`${d.code}_${title.replace(/\W+/g,"_")}.csv`,"name,id,standing,absent_pct,flags",L.map(x=>[x.name,x.id,x.standing,x.absence,x.risk.join("; ")]))};
+ const items=(L,title)=>{const p=$("#detail");p.classList.remove("hide");
+  p.innerHTML=`<h2>${esc(title)}</h2><table><thead><tr><th>Item<th>Weight<th>Due<th>Graded<th>Not submitted<th>Mean<th>Median</tr></thead><tbody>${L.map(i=>`<tr data-id="${esc(i.id)}"><td>${esc(i.type)} ${i.no??""}<td>${i.weight}%<td>week ${i.week}<td>${i.graded}<td>${i.missing??"—"}<td>${i.stats?i.stats.mean+"%":"—"}<td>${i.stats?i.stats.median+"%":"—"}</tr>`).join("")||"<tr><td colspan=7>Nothing to show.</tr>"}</tbody></table><p class="muted">Click an item to see how the class did.</p><div id="one"></div>`;
+  p.querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick=()=>{const i=I.find(x=>x.id==tr.dataset.id),s=i.stats;if(!s){$("#one").innerHTML=`<p class="muted">No grades recorded for this item yet.</p>`;return}
+   $("#one").innerHTML=`<h2 style="margin-top:16px">${esc(i.type)} ${i.no??""}</h2><div class="cv"><canvas id="fa"></canvas></div><p class="cm">n = ${s.n}, mean ${s.mean}%, median ${s.median}%, SD ${s.sd}, range ${s.min}–${s.max}, middle half ${s.q1}–${s.q3}. ${i.below50} students scored under 50%${i.missing?` and ${i.missing} did not submit`:""}. ${s.median<60?"The median is low: check whether the assessment was too hard or the topic needs re-teaching.":"The class did well on this item."}</p>`;hist("fa",i.hist,s.mean,"Score (%)",LIGHT,"Mean")})};
+ const draw={stu:()=>students(RS,"All students"),avg:()=>students(below,mean==null?"Below average":`Below the class average of ${mean}%`),abs:()=>students(a25,`Absent ${d.red}% or more`,"abs"),w:()=>items(I,"Grading structure"),a:()=>items(done,"Assessments done"),up:()=>items(up,"Upcoming assessments")};
+ let open=null;document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{const k=b.dataset.k;document.querySelectorAll(".tile").forEach(x=>x.classList.remove("on"));
+  if(open===k){open=null;$("#detail").classList.add("hide");return}open=k;b.classList.add("on");draw[k]();$("#detail").scrollIntoView({behavior:"smooth",block:"nearest"})});
+ // charts
+ const dn=done.filter(i=>i.stats),pv=d.previous.filter(p=>p.avg!=null),ses=d.sessions,rho=d.clicks.length>2?spear(d.clicks):null,low=dn.length?dn.reduce((a,b)=>b.stats.mean<a.stats.mean?b:a):null,sk=cs?cs.mean-cs.median:0;
+ const wk={};I.forEach(i=>wk[i.week]=(wk[i.week]||0)+i.weight);const ws=Object.keys(wk).map(Number).sort((a,b)=>a-b);let c0=0;
+ $("#charts").innerHTML=cap(1,"Grade distribution of the class",cs?`Class average ${cs.mean}% (median ${cs.median}%): ${Math.abs(sk)<2?"a fairly symmetric spread":sk<0?"a longer tail of low scores":"a longer tail of high scores"}. ${below.length} of ${RS.length} students are below the average and ${atrisk.length} are under ${d.risk}%.`:"No grades yet.")
+  +cap(2,"Average score per assessment",low?`The lowest average is ${low.type} ${low.no??""} at ${low.stats.mean}%. ${low.stats.mean<60?"Consider reviewing that topic with the class.":"All assessments are at a healthy level."}`:"No graded assessments yet.")
+  +cap(3,"Course average: this semester vs past semesters",pv.length?`Earlier semesters of this course averaged ${avg(pv.map(p=>p.avg)).toFixed(1)}%. This semester is at ${mean??"—"}%${mean!=null?mean>=avg(pv.map(p=>p.avg))?", ahead of that pace.":", behind that pace.":"."} Dark blue bars are semesters you taught; light bars were taught by another instructor.`:"No earlier semesters of this course are in the data.")
+  +cap(4,"Workload: weight due per week","Orange bars are crunch weeks (30% or more due). Avoid adding more work there.")
+  +`<figure class="card" style="margin:0"><h2>Figure 5: Attendance of the class</h2><div class="tabs" id="atab"><button data-p="w">Last week</button><button data-p="m" class="on">Last month</button><button data-p="all">From the beginning</button></div><div class="cv"><canvas id="f5" role="img" aria-label="Class attendance"></canvas></div><p class="cm" id="c5"></p></figure>`
+  +cap(6,"Platform clicks vs standing",rho==null?"Not enough activity data.":`Spearman correlation ${rho.toFixed(2)}: ${rho>.3?"students who use the platform more tend to score higher, so low activity is an early warning":"platform activity is only weakly linked to standing in this class"}. This shows association, not cause.`);
+ hist("f1",d.class_hist,mean,"Class standing (%)",BLUE,"Average");
+ ch("f2",{type:"bar",data:{labels:dn.map(i=>`${i.type} ${i.no??""}`),datasets:[{label:"Mean",data:dn.map(i=>i.stats.mean),backgroundColor:BLUE},{type:"line",label:"Median",data:dn.map(i=>i.stats.median),borderColor:ORG,borderDash:[6,4]}]},options:{scales:{x:{title:{display:true,text:"Assessment"}},y:{min:0,max:100,title:{display:true,text:"Score (%)"}}}}});
+ ch("f3",{type:"bar",data:{labels:pv.map(p=>p.term).concat(["This semester"]),datasets:[{data:pv.map(p=>p.avg).concat([mean]),backgroundColor:pv.map(p=>p.yours?BLUE:LIGHT).concat([NAVY])}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Semester"}},y:{min:0,max:100,title:{display:true,text:"Average standing (%)"}}}}});
+ ch("f4",{type:"bar",data:{labels:ws.map(w=>"Week "+w),datasets:[{label:"Weight due (%)",data:ws.map(w=>wk[w]),backgroundColor:ws.map(w=>wk[w]>=30?ORG:LIGHT)},{type:"line",label:"Cumulative weight (%)",data:ws.map(w=>c0+=wk[w]),borderColor:NAVY,yAxisID:"y2"}]},options:{scales:{x:{title:{display:true,text:"Term week"}},y:{title:{display:true,text:"Weight due (%)"}},y2:{position:"right",min:0,max:100,grid:{display:false},title:{display:true,text:"Cumulative (%)"}}}}});
+ const att=p=>{if(!ses.length){$("#c5").textContent="No attendance recorded yet.";return}const mw=Math.max(...ses.map(s=>s.week)),S=ses.filter(s=>p=="all"||(p=="m"?s.week>mw-4:s.week==mw)),sum=k=>S.reduce((a,s)=>a+s[k],0),T=sum("total")||1;
+  $("#c5").textContent=`Across ${S.length} session${S.length==1?"":"s"}, ${((sum("present")+sum("late"))/T*100).toFixed(0)}% of students attended (${(sum("late")/T*100).toFixed(0)}% of them late) and ${(sum("absent")/T*100).toFixed(0)}% were absent. ${sum("absent")/T*100>=d.warn?"Absence is high: consider reaching out to the class.":"Attendance looks healthy."}`;
+  ch("f5",{type:"bar",data:{labels:S.map(s=>`W${s.week} ${s.type}`),datasets:[["Present","present",NAVY],["Late","late",LIGHT],["Absent","absent",ORG]].map(([l,k,c])=>({label:l,data:S.map(s=>s.total?s[k]/s.total*100:0),backgroundColor:c}))},options:{scales:{x:{stacked:true,title:{display:true,text:"Session"}},y:{stacked:true,max:100,title:{display:true,text:"Students (%)"}}}}})};
+ document.querySelectorAll("#atab button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#atab button").forEach(x=>x.classList.remove("on"));b.classList.add("on");att(b.dataset.p)});att("m");
+ scat("f6",d.clicks,"Total platform clicks so far","Standing (%)")};
+R.istudent=async()=>{const P=location.hash.split("/"),oid=P[2],sid=decodeURIComponent(P[3]);ishell("icourses",`<p class="muted">Loading student…</p>`);
+ let x;try{x=await api(`/api/instructor/${inst.instructor_id}/student/${oid}/${encodeURIComponent(sid)}`)}catch(e){ishell("icourses",`<div class="card"><h2>You can't open this student</h2><p>They aren't in one of your courses.</p><a href="#/icourses">← Courses</a></div>`);return}
+ const p=x.profile,d=x.detail,gi=d.items.filter(i=>i.pct!=null),A=d.attendance,ab=A.absent_pct,nm=p.first_name+" "+p.last_name;
+ const fld=[["Full name",nm],["Student ID",p.student_id],["Program",p.program],["Cohort year",p.cohort_year],["Prior GPA",p.prior_gpa]];
+ const tr=gi.length<2?"Once two items are graded, the trend will show here.":gi.at(-1).pct>gi[0].pct+2?"Scores are improving: the latest is higher than the first.":gi.at(-1).pct<gi[0].pct-2?"The latest score is lower than the first. This student may need support.":"Scores are steady.";
+ ishell("icourses",`<p><a href="#/icourse/${esc(oid)}">← Back to ${esc(d.code)}</a></p>
+  <div class="card"><h1 style="margin:0 0 14px">${esc(nm)}</h1><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${fld.map(([k,v])=>`<div><div class="muted">${k}</div><b>${esc(v??"—")}</b></div>`).join("")}</div></div>
+  <h2 style="margin-top:28px">Performance in ${esc(d.title)}</h2>
+  <div class="tiles"><div class="card stat"><span>Current standing</span><b>${d.standing==null?"—":d.standing+"%"}</b><small>class average ${d.class_avg??"—"}%${d.percentile!=null?", ahead of "+d.percentile+"% of the class":""}</small></div>
+  <div class="card stat"><span>Course weight graded</span><b>${+d.earned.toFixed(1)} / ${d.graded_weight}%</b><small>of ${d.total_weight}% in total</small></div>
+  <div class="card stat"><span>Quizzes and assignments done</span><b>${d.quizzes[0]+d.assignments[0]} of ${d.quizzes[1]+d.assignments[1]}</b><small>${d.quizzes[0]} of ${d.quizzes[1]} quizzes, ${d.assignments[0]} of ${d.assignments[1]} assignments</small></div>
+  <div class="card stat"><span>Absence</span><b>${ab==null?"—":ab+"%"}</b><small>${A.late} late session${A.late==1?"":"s"}</small></div></div>
+  ${ab!=null&&ab>=d.warn?`<div class="banner ${ab>=d.red?"danger":"warn"}">${ab}% absent. ${ab>=d.red?"This student may not be allowed to sit the final exam.":"At "+d.red+"% they can lose final-exam eligibility."}</div>`:""}
+  <div class="two">${cap(1,"Scores per assessment vs the class average",tr)}</div>
+  <div class="card" style="margin-top:20px"><h2>Earlier courses with you</h2>${x.previous.length?`<table><thead><tr><th>Semester<th>Course<th>Standing<th>Result</tr></thead><tbody style="cursor:default">${x.previous.map(r=>`<tr><td>${esc(r.term)}<td>${esc(r.code)} ${esc(r.title)}<td>${r.standing==null?"—":r.standing+"%"}<td>${esc(r.result||"—")}</tr>`).join("")}</tbody></table>`:'<p class="muted">This student has not taken another course with you.</p>'}</div>`);
+ ch("f1",{type:"line",data:{labels:gi.map(i=>`${i.type} ${i.no??""}`),datasets:[{label:nm,data:gi.map(i=>i.pct),borderColor:NAVY,backgroundColor:NAVY,tension:.2},{label:"Class average",data:gi.map(i=>i.class_mean),borderColor:GREY,borderDash:[6,4],backgroundColor:GREY}]},options:{scales:{x:{title:{display:true,text:"Assessment"}},y:{min:0,max:100,title:{display:true,text:"Score (%)"}}}}})};
+R.ineeds=async()=>{ishell("ineeds",`<h1>Needs attention</h1><p class="muted">Loading…</p>`);
+ const a=await api(`/api/instructor/${inst.instructor_id}/attention`),cr=[...new Set(a.students.map(s=>s.course))];
+ ishell("ineeds",`<h1>Needs attention</h1><p class="muted">Students in your current courses who are below the risk line, absent often, missing work, or whose latest score dropped sharply. Highest priority first.</p>
+  <div class="card"><div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><input id="srch" placeholder="Search name or ID" aria-label="Search students"><select id="crs" aria-label="Filter by course" style="padding:10px"><option value="">All courses</option>${cr.map(c=>`<option>${esc(c)}</option>`).join("")}</select><button class="btn" id="csv">Export (CSV)</button></div><div style="overflow-x:auto"><table id="ros"></table></div></div>
+  <div class="card" style="margin-top:20px"><h2>Assessments to follow up</h2>${a.follow.map(f=>`<div class="alert warn"><b>${esc(f.course)}</b>${esc(f.text)}</div>`).join("")||'<p class="muted">Nothing to follow up.</p>'}</div>`);
+ const F=()=>{const s=$("#srch").value.toLowerCase(),c=$("#crs").value;return a.students.filter(x=>(x.student.toLowerCase().includes(s)||x.id.toLowerCase().includes(s))&&(!c||x.course==c))};
+ const rows=()=>{$("#ros").innerHTML=`<thead><tr><th>Student<th>Course<th>Standing<th>Absent<th>Not submitted<th>Reasons<th>Priority</tr></thead><tbody>${F().map(x=>`<tr onclick="location.hash='#/istudent/${esc(x.offering_id)}/${esc(x.id)}'"><td><a href="#/istudent/${esc(x.offering_id)}/${esc(x.id)}">${esc(x.student)}</a><td>${esc(x.course)}<td>${x.standing==null?"—":x.standing+"%"}<td>${x.absence==null?"—":x.absence.toFixed(0)+"%"}<td>${x.missing}<td>${esc(x.reasons.join(", "))}<td><span class="badge ${x.level=="High"?"bad":""}">${esc(x.level)}</span></tr>`).join("")||"<tr><td colspan=7>No students match.</tr>"}</tbody>`};
+ $("#srch").oninput=rows;$("#crs").onchange=rows;rows();$("#csv").onclick=()=>csvOut("needs_attention.csv","student,id,course,standing,absent_pct,not_submitted,reasons,priority",F().map(x=>[x.student,x.id,x.course,x.standing,x.absence,x.missing,x.reasons.join("; "),x.level]))};
+R.ihistory=async()=>{ishell("ihistory",`<h1>Teaching history</h1><p class="muted">Loading…</p>`);
+ const h=await api(`/api/instructor/${inst.instructor_id}/history`),T=h.terms,av=T.filter(t=>t.avg!=null),f=v=>v==null?"—":v+"%";
+ ishell("ihistory",`<h1>Teaching history</h1><div class="card"><h2>Semester summary</h2><div style="overflow-x:auto"><table><thead><tr><th>Semester<th>Courses<th>Students<th>Average standing<th>Pass rate<th>Withdrawn</tr></thead><tbody style="cursor:default">${T.map(t=>`<tr><td>${esc(t.term)}<td>${t.courses}<td>${t.students}<td>${f(t.avg)}<td>${f(t.pass_rate)}<td>${f(t.withdrawn_rate)}</tr>`).join("")}</tbody></table></div><p class="muted">Pass and withdrawn rates appear once a semester's final results are out.</p></div>
+  <div class="two">${cap(1,"Average standing and pass rate by semester",av.length>1?`Your class average moved from ${av[0].avg}% in ${esc(av[0].term)} to ${av.at(-1).avg}% in ${esc(av.at(-1).term)}.`:"Needs at least two semesters.")+cap(2,"Final results by semester","Counts of students per final result. Current-semester results are not out yet.")}</div>
+  <div class="card" style="margin-top:20px"><h2>Every course I taught</h2><div style="overflow-x:auto"><table><thead><tr><th>Semester<th>Course<th>Students<th>Average<th>Pass rate<th>Withdrawn</tr></thead><tbody style="cursor:default">${h.courses.map(c=>`<tr><td>${esc(c.term)}<td>${esc(c.code)} ${esc(c.title)}<td>${c.students}<td>${f(c.avg)}<td>${f(c.pass_rate)}<td>${f(c.withdrawn_rate)}</tr>`).join("")}</tbody></table></div></div>`);
+ ch("f1",{type:"line",data:{labels:T.map(t=>t.term),datasets:[{label:"Average standing (%)",data:T.map(t=>t.avg),borderColor:NAVY,backgroundColor:NAVY},{label:"Pass rate (%)",data:T.map(t=>t.pass_rate),borderColor:ORG,backgroundColor:ORG}]},options:{scales:{x:{title:{display:true,text:"Semester"}},y:{min:0,max:100,title:{display:true,text:"Percent (%)"}}}}});
+ ch("f2",{type:"bar",data:{labels:T.map(t=>t.term),datasets:[["Distinction",NAVY],["Pass",BLUE],["Fail",ORG],["Withdrawn",GREY]].map(([k,c])=>({label:k,data:T.map(t=>t.results[k]||0),backgroundColor:c}))},options:{scales:{x:{stacked:true,title:{display:true,text:"Semester"}},y:{stacked:true,title:{display:true,text:"Students"}}}}})};
+async function route(){const k=(location.hash.replace(/^#\/?/,"").split("/")[0]);
+ if(k=="ilogin"||!k||k=="login"||k=="soon"){}else if(k[0]=="i"){if(!inst){location.hash="#/ilogin";return}}else if(!me){location.hash="#/login";return}
+ if(!nature.length)nature=await api("/api/nature").catch(()=>[]);
+ try{await (R[k]||R[""])()}catch(e){$("#app").innerHTML=`<main><div class="card"><h2>Something went wrong</h2><p>The server didn't return your data (${esc(e)}). Check that the CSV files are in data/cleaned and the backend is running.</p></div></main>`}}
+addEventListener("hashchange",route);route();
+</script></body></html>

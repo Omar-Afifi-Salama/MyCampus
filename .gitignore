@@ -45,3 +45,4 @@ data-science-project-scripts.zip
 # ---- phase 4 (report artifacts + screenshots are regenerable) ----
 phase4/screenshots/
 phase4/node_modules
+!dashboard-recreation/frontend/index.html
