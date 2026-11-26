@@ -1,6 +1,6 @@
 """Run:  python -m backend.app   then open http://localhost:5000"""
 from flask import Flask, jsonify, send_from_directory, abort
-from . import config as C, data as D
+from . import config as C, data as D, college as CL
 app = Flask(__name__, static_folder=None)
 
 @app.get("/")
@@ -43,6 +43,17 @@ def istudent(iid, oid, sid):
 @app.get("/api/nature")
 def nature():
     return jsonify(sorted(p.name for p in (C.ROOT / "assets" / "nature").glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}))
+
+@app.get("/api/college/home")
+def chome(): return jsonify(CL.campus_home())
+@app.get("/api/college/modules")
+def cmodules(): return jsonify(CL.modules_table())
+@app.get("/api/college/module/<code>")
+def cmodule(code): return jsonify(CL.module_detail(code) or abort(404))
+@app.get("/api/college/equity")
+def cequity(): return jsonify(CL.equity())
+@app.get("/api/college/trends")
+def ctrends(): return jsonify(CL.trends())
 
 if __name__ == "__main__":
     app.run(debug=True)

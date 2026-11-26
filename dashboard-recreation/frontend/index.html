@@ -59,7 +59,7 @@ const soon=(t)=>`<div class="card"><h1>${t}</h1><p class="muted">This page is bu
 
 const R={
  "":()=>{$("#app").innerHTML=`<div class="landing"><div>${logo}<h1 style="margin-top:16px">Academic Performance Dashboard</h1><p class="muted">Choose how you want to sign in.</p></div>
-  <div class="roles"><button class="card role" onclick="location.hash='#/login'">Student</button><button class="card role" onclick="location.hash='#/ilogin'">Instructor</button><button class="card role" onclick="location.hash='#/soon'">College</button></div></div>`},
+  <div class="roles"><button class="card role" onclick="location.hash='#/login'">Student</button><button class="card role" onclick="location.hash='#/ilogin'">Instructor</button><button class="card role" onclick="location.hash='#/clhome'">College</button></div></div>`},
  soon:()=>{$("#app").innerHTML=`<div class="landing"><div>${logo}<h1>Coming soon</h1><p class="muted">This view isn't ready yet.</p></div><div><button class="btn" onclick="location.hash='#/'">Back</button></div></div>`},
  login:()=>{$("#app").innerHTML=`<div class="landing"><div class="card" style="text-align:left;min-width:300px">${logo}<h1 style="margin-top:12px">Student sign in</h1><label for="sid">Student ID</label><br><input id="sid" placeholder="e.g. S0043" autofocus>
   <p id="err" class="muted" role="alert"></p><button class="btn" id="go">Sign in</button> <button class="btn" style="background:#5f6368" onclick="location.hash='#/'">Back</button></div></div>`;
@@ -275,8 +275,72 @@ R.ihistory=async()=>{ishell("ihistory",`<h1>Teaching history</h1><p class="muted
   <div class="card" style="margin-top:20px"><h2>Every course I taught</h2><div style="overflow-x:auto"><table><thead><tr><th>Semester<th>Course<th>Students<th>Average<th>Pass rate<th>Withdrawn</tr></thead><tbody style="cursor:default">${h.courses.map(c=>`<tr><td>${esc(c.term)}<td>${esc(c.code)} ${esc(c.title)}<td>${c.students}<td>${f(c.avg)}<td>${f(c.pass_rate)}<td>${f(c.withdrawn_rate)}</tr>`).join("")}</tbody></table></div></div>`);
  ch("f1",{type:"line",data:{labels:T.map(t=>t.term),datasets:[{label:"Average standing (%)",data:T.map(t=>t.avg),borderColor:NAVY,backgroundColor:NAVY},{label:"Pass rate (%)",data:T.map(t=>t.pass_rate),borderColor:ORG,backgroundColor:ORG}]},options:{scales:{x:{title:{display:true,text:"Semester"}},y:{min:0,max:100,title:{display:true,text:"Percent (%)"}}}}});
  ch("f2",{type:"bar",data:{labels:T.map(t=>t.term),datasets:[["Distinction",NAVY],["Pass",BLUE],["Fail",ORG],["Withdrawn",GREY]].map(([k,c])=>({label:k,data:T.map(t=>t.results[k]||0),backgroundColor:c}))},options:{scales:{x:{stacked:true,title:{display:true,text:"Semester"}},y:{stacked:true,title:{display:true,text:"Students"}}}}})};
+// ================= COLLEGE SIDE (institution-wide, no sign-in) =================
+function cshell(page,body){const L=[["clhome","Home"],["clmodules","Modules"],["cequity","Equity"],["ctrends","Trends"]];
+ $("#app").innerHTML=`<header><a href="#/clhome">${logo}</a><button class="chip"><span class="av">ED</span><b>EDIN · College</b></button></header>
+  <nav>${L.map(([k,t])=>`<a href="#/${k}" class="${k==page?"on":""}">${t}</a>`).join("")}</nav><main>${body}</main>`}
+R.clhome=async()=>{cshell("clhome",`<h1>Welcome, EDIN College</h1><p class="muted">Loading the campus picture…</p>`);
+ const h=await api("/api/college/home");
+ cshell("clhome",`<h1>Campus overview</h1><p class="muted">Completed terms 2024A–2025B plus the live 2026A snapshot, frozen at week ${h.week}.</p>
+  <div class="tiles"><div class="card stat"><span>Students this term</span><b>${h.students_now}</b><small>in ${h.courses_now} course${h.courses_now==1?"":"s"}</small></div>
+  <div class="card stat"><span>Pass-any rate</span><b>${h.pass_pct??"—"}%</b><small>pass + distinction, completed terms</small></div>
+  <div class="card stat"><span>Withdrawn</span><b>${h.withdrawn_pct??"—"}%</b><small>of completed enrollments</small></div>
+  <div class="card stat"><span>Campus attendance</span><b>${h.attendance_rate??"—"}%</b><small>present or late, all terms</small></div></div>
+  <h2 style="margin-top:24px">Needs the college's attention</h2>
+  ${h.alerts.map(a=>`<div class="alert ${a.level}"><b>${esc(a.kind)}</b>${esc(a.text)}</div>`).join("")}
+  <div class="tiles" style="margin-top:20px"><div class="card stat"><span>Final results so far</span>${Object.entries(h.results).map(([k,v])=>`<p style="margin:2px 0"><b>${v}</b> ${esc(k)}</p>`).join("")}</div>
+  <div class="card stat"><span>Recorded scores</span><b>${h.n_submissions.toLocaleString("en-US")}</b><small>${h.missing_pct}% of submission scores are missing (MNAR)</small></div></div>
+  <p class="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>`)};
+R.clmodules=async()=>{cshell("clmodules",`<h1>Modules</h1><p class="muted">Loading…</p>`);
+ const L=await api("/api/college/modules");
+ cshell("clmodules",`<h1>Modules</h1><p class="muted">Completed terms, all ${L.length} modules. Rates with fewer than ${30} students are hidden.</p>
+  <div class="card"><div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><input id="srch" placeholder="Search module or title" aria-label="Search modules"><button class="btn" id="csv">Export (CSV)</button></div>
+  <div style="overflow-x:auto"><table id="ros"></table></div></div>
+  <div class="two" id="cc"></div>`);
+ const F=()=>L.filter(x=>(x.code+" "+x.title).toLowerCase().includes($("#srch").value.toLowerCase()));
+ const rows=()=>{$("#ros").innerHTML=`<thead><tr><th>Module<th>Title<th>Enrolled<th>Pass-any<th>Failed<th>Withdrawn<th>Mean score<th>Watch</tr></thead><tbody>${F().map(x=>`<tr onclick="location.hash='#/clmodule/${esc(x.code)}'"><td><a href="#/clmodule/${esc(x.code)}">${esc(x.code)}</a><td>${esc(x.title)}<td>${x.n}<td>${x.pass_any_pct??"—"}%<td>${x.fail_pct??"—"}%<td>${x.withdrawn_pct??"—"}%<td>${x.mean_score??"—"}%<td>${x.watch?'<span class="badge bad">fail rate</span>':""}</tr>`).join("")||"<tr><td colspan=8>No modules match.</tr>"}</tbody>`};
+ $("#srch").oninput=rows;rows();
+ $("#csv").onclick=()=>csvOut("college_modules.csv","code,title,enrolled,pass_any_pct,fail_pct,withdrawn_pct,mean_score",F().map(x=>[x.code,x.title,x.n,x.pass_any_pct,x.fail_pct,x.withdrawn_pct,x.mean_score]));
+ const hardest=[...L].filter(x=>x.mean_score!=null).sort((a,b)=>a.mean_score-b.mean_score).slice(0,5),easiest=[...L].filter(x=>x.mean_score!=null).sort((a,b)=>b.mean_score-a.mean_score).slice(0,5);
+ $("#cc").innerHTML=cap("C1","Module difficulty league: hardest 5 (red) vs easiest 5 (green)",`Mean recorded score per module. Hardest: ${hardest.map(x=>x.code).join(", ")}.`)+cap("C2","Fail rate per module: modules above the 15% watch line are marked in the table","Blue = on the watch list, light = all other modules.");
+ const ALL=[...hardest,...easiest];
+ ch("fC1",{type:"bar",data:{labels:ALL.map(x=>x.code),datasets:[{data:ALL.map(x=>x.mean_score),backgroundColor:ALL.map(x=>ALL.indexOf(x)<5?ORG:LIGHT)}]},options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{min:0,max:100,title:{display:true,text:"Mean recorded score (%)"}}}}});
+ ch("fC2",{type:"bar",data:{labels:L.map(x=>x.code),datasets:[{data:L.map(x=>x.fail_pct),backgroundColor:L.map(x=>x.watch?ORG:LIGHT)}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Module"}},y:{min:0,title:{display:true,text:"Failed (%)"}}}}});
+};
+R.clmodule=async()=>{const code=location.hash.split("/")[2];cshell("clmodules",`<p class="muted">Loading module…</p>`);
+ const d=await api(`/api/college/module/${encodeURIComponent(code)}`);
+ cshell("clmodules",`<p><a href="#/clmodules">← Modules</a></p><div class="card"><h1 style="margin:0">${esc(d.title)}</h1><p class="muted" style="margin:4px 0 0">${esc(d.code)} · ${d.n_enrollments} enrollments (completed terms)</p></div>
+  <div class="tiles"><div class="card stat"><span>Pass-any rate</span><b>${d.pass_any_pct??"—"}%</b><small>pass + distinction</small></div>
+  <div class="card stat"><span>Mean recorded score</span><b>${d.mean_score??"—"}%</b><small>of ${d.n_scores.toLocaleString("en-US")} graded submissions</small></div></div>
+  <div class="two" id="cc"></div>`);
+ $("#cc").innerHTML=cap("C3","Score distribution of the module",`${d.n_scores.toLocaleString("en-US")} graded scores; the low tail is partly MNAR — missing scores are mostly low ones.`)+cap("C4","Final results of the module","Counts of Pass, Distinction, Fail and Withdrawn across all completed terms.");
+ ch("fC3",{type:"bar",data:{labels:d.hist.map((_,i)=>`${i*10}–${i*10+10}`),datasets:[{data:d.hist,backgroundColor:LIGHT}]},options:{plugins:{legend:{display:false}},scales:{...ax("Score (%)","Submissions"),y:{beginAtZero:true}}}});
+ const K=Object.keys(d.results);
+ ch("fC4",{type:"bar",data:{labels:K,datasets:[{data:K.map(k=>d.results[k]),backgroundColor:[BLUE,LIGHT,ORG,GREY].slice(0,K.length)}]},options:{plugins:{legend:{display:false}},scales:{...ax("Result","Enrollments"),y:{beginAtZero:true}}}});
+};
+R.cequity=async()=>{cshell("cequity",`<h1>Equity</h1><p class="muted">Loading…</p>`);
+ const e=await api("/api/college/equity");
+ cshell("cequity",`<h1>Equity: outcomes by IMD band</h1><div class="card"><h2>Pooled gap</h2><p><b>${e.gap.gap_pp} pp</b> between bands 8–10 (${e.gap.bands_hi_n.toLocaleString("en-US")} enrollments) and bands 1–3 (${e.gap.bands_lo_n.toLocaleString("en-US")}).</p>
+  <p class="muted">Cramér's V ${e.gap.cramers_v}: a real but weak association — say both. This shows association, not cause.</p></div>
+  <div class="two" id="cc"></div><p class="muted">${esc(e.definition)}. ${e.mnar_pct}% of submission scores are missing (mostly low ones), so score averages run high; outcome rates do not.</p>`);
+ const bs=e.per_band.map(x=>x.band);
+ $("#cc").innerHTML=cap("C5","Pass-any rate by IMD band","1 = most deprived. The gap runs from the most deprived bands upward.")+cap("C6","Withdrawal rate by IMD band","Deprivation shows up first as leaving, not failing.");
+ ch("fC5",{type:"bar",data:{labels:bs.map(String),datasets:[{data:e.per_band.map(x=>x.pass_any_pct),backgroundColor:BLUE}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"IMD band"}},y:{min:0,max:100,title:{display:true,text:"Pass-any (%)"}}}}});
+ ch("fC6",{type:"bar",data:{labels:bs.map(String),datasets:[{data:e.per_band.map(x=>x.withdrawn_pct),backgroundColor:"#7b5ea7"}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"IMD band"}},y:{min:0,title:{display:true,text:"Withdrawn (%)"}}}}});
+};
+R.ctrends=async()=>{cshell("ctrends",`<h1>Trends</h1><p class="muted">Loading…</p>`);
+ const t=await api("/api/college/trends"),rows=t.by_term;
+ cshell("ctrends",`<h1>Trends across terms</h1><div class="two" id="cc"></div><div class="card" style="margin-top:20px"><h2>When do students quit?</h2><p class="muted">${esc(t.note)}</p></div>`);
+ $("#cc").innerHTML=cap("C7","Outcome mix per term","Pass, Distinction, Fail and Withdrawn per term. 2026A is partial by design.")+cap("C8","Campus attendance per term","Share of present+late across all sessions of the term.")+cap("C9","Engagement per term","Mean clicks per platform record (student × course × day).")+cap("C10","When students quit","Withdrawals by term week, all completed terms.");
+ ch("fC7",{type:"bar",data:{labels:rows.map(x=>x.term),datasets:[["Pass","pass_pct",NAVY],["Distinction","distinction_pct",LIGHT],["Fail","fail_pct",ORG],["Withdrawn","withdrawn_pct",GREY]].map(([l,k,c])=>({label:l,data:rows.map(x=>x[k]),backgroundColor:c}))},options:{scales:{x:{stacked:true,title:{display:true,text:"Term"}},y:{stacked:true,max:100,title:{display:true,text:"% of enrollments"}}}}});
+ ch("fC8",{type:"line",data:{labels:rows.map(x=>x.term),datasets:[{label:"Attendance %",data:rows.map(x=>x.attendance_rate),borderColor:NAVY,backgroundColor:NAVY}]},options:{scales:{x:{title:{display:true,text:"Term"}},y:{min:0,max:100,title:{display:true,text:"Present+late (%)"}}}}});
+ ch("fC9",{type:"bar",data:{labels:rows.map(x=>x.term),datasets:[{data:rows.map(x=>x.mean_clicks_per_record),backgroundColor:BLUE}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Term"}},y:{title:{display:true,text:"Mean clicks per record"}}}}});
+ ch("fC10",{type:"bar",data:{labels:t.drop_weeks.map(x=>"Week "+x.week),datasets:[{data:t.drop_weeks.map(x=>x.withdrawn),backgroundColor:"#7b5ea7"}]},options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Term week"}},y:{beginAtZero:true,title:{display:true,text:"Withdrawn"}}}}});
+};
 async function route(){const k=(location.hash.replace(/^#\/?/,"").split("/")[0]);
- if(k=="ilogin"||!k||k=="login"||k=="soon"){}else if(k[0]=="i"){if(!inst){location.hash="#/ilogin";return}}else if(!me){location.hash="#/login";return}
+ const COL=["clhome","clmodules","clmodule","cequity","ctrends"];
+ if(k=="ilogin"||!k||k=="login"||k=="soon"){}else if(COL.includes(k)){/* college is institution-wide: no sign-in */}
+ else if(k[0]=="i"){if(!inst){location.hash="#/ilogin";return}}else if(!me){location.hash="#/login";return}
  if(!nature.length)nature=await api("/api/nature").catch(()=>[]);
  try{await (R[k]||R[""])()}catch(e){$("#app").innerHTML=`<main><div class="card"><h2>Something went wrong</h2><p>The server didn't return your data (${esc(e)}). Check that the CSV files are in data/cleaned and the backend is running.</p></div></main>`}}
 addEventListener("hashchange",route);route();

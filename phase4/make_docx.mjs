@@ -271,6 +271,27 @@ children.push(p("The verdict: the demo's figures are the right charts for their 
   + "now relaxed to a 50% suggested maximum. The evaluation also queued improvements that belong to the "
   + "next phase: deadline-week markers on the sleep chart, a missing-grade count beside every class "
   + "average, and mean daily clicks on the engagement scatter."));
+
+// ---------------- 7.5 the college persona ----------------
+children.push(h2("7.5  The college persona"));
+children.push(p("The college role is institution-wide, so it opens straight in — no sign-in — and it follows "
+  + "the same patterns as the other two: a Flask endpoint per screen, thresholds from the same config file, "
+  + "counts beside every rate. The home screen leads with campus tiles (students this term, pass-any rate, "
+  + "withdrawal rate, attendance) and alerts computed from the cleaned layer: modules whose fail rate "
+  + "crosses the 15% watch line, the equity gap against its 5 pp watch line, and the data-quality note "
+  + "(the 48.1% MNAR counter and the flagged ART230 anomaly) so the college reads data quality before "
+  + "conclusions."));
+children.push(p("The modules screen is the support-targeting surface: all 40 modules with pass-any, fail "
+  + "and withdrawal rates, searchable and exportable, with the difficulty league and fail-rate chart "
+  + "alongside. The equity screen carries the catalogue's equity findings — the 4.41 pp gap with Cramér's V "
+  + "0.052 in the caption, the withdrawal gradient from 1.2% to 4.7% — and the trends screen closes the "
+  + "loop with outcome mix per term, attendance, engagement and the drop-week histogram. What stays off "
+  + "these screens matches the catalogue rules: no small-cell rates, no p-values, and association figures "
+  + "that say association."));
+shotFig("16_college_home", "College home: campus tiles and the attention list — module fail-rate watch, the equity gap with its effect size, and the data-quality note.");
+shotFig("17_college_modules", "College modules: all 40 modules with outcome rates and mean recorded scores — searchable, sortable, exportable.");
+shotFig("19_college_equity", "Equity: the 4.41 pp pass-any gap and the withdrawal gradient by IMD band, with the effect size in the caption.");
+shotFig("20_college_trends", "Trends: outcome mix per term, attendance, engagement and the drop-week histogram — the temporal catalogue live.");
 shotFig("04_student_course", "Student course page: standing tiles, attendance banner, and the four figures — the tercile findings of Section 4 running live.");
 shotFig("05_student_targets", "The target planner: a 70% goal becomes a per-item roadmap — the what-if calculation, computed from weights alone.");
 shotFig("07_student_health", "Health & wellbeing: sleep with the 7–9 h band, active minutes against the goal — the wellbeing figures live.");

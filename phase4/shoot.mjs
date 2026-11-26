@@ -125,5 +125,23 @@ await nav("/ihistory");
 await waitFor("table");
 await shot("15_instructor_history");
 
+// ---- college (institution-wide, no sign-in) ----
+await page.evaluateOnNewDocument(() => sessionStorage.removeItem("inst"));
+await nav("/clhome");
+await waitFor(".stat");
+await shot("16_college_home");
+await nav("/clmodules");
+await waitFor("#ros tbody tr");
+await shot("17_college_modules");
+await nav("/clmodule/COM205");
+await waitFor(".stat");
+await shot("18_college_module");
+await nav("/cequity");
+await waitFor(".cv");
+await shot("19_college_equity");
+await nav("/ctrends");
+await waitFor(".cv");
+await shot("20_college_trends");
+
 await browser.close();
 console.log("done:", fs.readdirSync(OUT).length, "screenshots in", OUT);
