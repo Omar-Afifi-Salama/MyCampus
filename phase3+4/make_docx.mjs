@@ -97,6 +97,23 @@ const fig = (dir, name, caption, maxW = 470, maxH = 620) => {
 };
 const edaFig = (name, caption) => fig(EDA, name, caption);
 const shotFig = (name, caption) => fig(SHOTS, name, caption, 540, 620);
+// one dashboard chart canvas: image + numbered title; explanation follows as text
+const chart = (name, title, explanation) => {
+  figN += 1;
+  const file = path.join(SHOTS, name + ".png");
+  const { w, h } = pngSize(file);
+  const scale = Math.min(470 / w, 1);
+  children.push(h2(`Chart ${figN}: ${title}`));
+  children.push(new docx.Paragraph({
+    alignment: docx.AlignmentType.CENTER, spacing: { before: 60, after: 40 },
+    keepNext: true,
+    children: [new docx.ImageRun({
+      type: "png", data: fs.readFileSync(file),
+      transformation: { width: Math.round(w * scale), height: Math.round(h * scale) },
+    })],
+  }));
+  children.push(p(explanation));
+};
 
 const tbl = (caption, headers, rows, widths) => {
   tabN += 1;
@@ -176,9 +193,9 @@ children.push(
       insideVertical: { style: docx.BorderStyle.NONE },
     },
     rows: [
-      ["Omar Afifi", "[Student ID]", "Analysis code & dashboard build; supported both analyses"],
-      ["Mohamed Sherif", "[Student ID]", "Exploratory data analysis"],
-      ["Doaa Mostafa", "[Student ID]", "Visualization design"],
+      ["Omar Afifi", "202500344", "Analysis code & dashboard build; supported both analyses"],
+      ["Mohamed Sherif", "202500409", "Exploratory data analysis"],
+      ["Doaa Mostafa", "202302673", "Visualization design"],
     ].map(([name, sid, role]) => new docx.TableRow({
       children: [
         new docx.TableCell({ width: { size: 2600, type: docx.WidthType.DXA },
@@ -223,8 +240,6 @@ const tocLines = [
   ["6.  The dashboard: three personas, their screens and charts", ""],
   ["      6.1  Student    6.2  Instructor    6.3  College", ""],
   ["7.  Limitations", ""],
-  ["8.  What comes next", ""],
-  ["Appendix A.  Reproducibility", ""],
 ];
 for (const [label, pg] of tocLines) {
   children.push(new docx.Paragraph({
@@ -416,43 +431,166 @@ children.push(p("On the live term: 4,806 of 8,000 enrollments sit below p(pass) 
   + "probability ranking is the usable output; the standing median (61.0) is the fairer level number."));
 
 // ---------------- 6. the dashboard ----------------
-children.push(h1("6.  The dashboard: three personas, their screens and charts"));
+children.push(h1("6.  The dashboard: three personas, their charts"));
 children.push(p("The analysis becomes a working web application: a Flask backend over the cleaned CSVs and "
-  + "a Chart.js frontend with three personas. The student's decisions are weekly and personal; the "
-  + "instructor's are about a class and a moment; the college's are institutional. Every chart in the "
-  + "dashboard is listed here with the decision it serves, and every threshold (60% risk line, 20%/25% "
-  + "absence, 7–9 h sleep, 30 active minutes) lives in one config file. The screenshots are real captures "
-  + "of the running application."));
-children.push(h2("6.1  The student"));
-children.push(p("The home screen leads with alerts, not charts: at-risk standing, absence past the "
-  + "exam-eligibility line, and deadlines due within 7 and 14 days — the manual's workload implication, "
-  + "implemented. The course page carries the analytical charts: scores per assessment against the class "
-  + "average (line), the standing histogram with the student's position marked, weekly absence bars "
-  + "against the 20%/25% thresholds, and the weight arithmetic (earned / lost / to-come) as a stacked bar. "
-  + "The target planner answers \"what do I need on the rest?\" with a per-item roadmap computed from the "
-  + "weights alone. The health screen shows sleep with the 7–9 h band, active minutes against the goal, "
-  + "and stress/mood as level counts — ordinal, never means."));
-shotFig("04_student_course", "The student course page: standing tiles, attendance banner, and the four course figures.");
-shotFig("05_student_targets", "The target planner: a 70% goal becomes a per-item roadmap (75% needed on the remaining 70%).");
-shotFig("07_student_health", "Health & wellbeing: sleep band, active minutes, and the ordinal stress/mood counts.");
-children.push(h2("6.2  The instructor"));
-children.push(p("The instructor's course page carries the class distribution with the average marked, mean "
-  + "vs median per assessment (the skew detector), the semester comparison, the workload wall with crunch "
-  + "weeks, attendance by session, and the engagement scatter with Spearman's ρ and an association-not-cause "
-  + "caption. The roster tiles open searchable, exportable lists; the needs-attention page ranks students "
-  + "with reasons and priority."));
-shotFig("12_instructor_course", "The instructor course page: six figures over one offering (275 students).");
-shotFig("14_instructor_needs", "Needs attention: the at-risk roster with reasons and priority, exportable to CSV.");
-children.push(h2("6.3  The college"));
-children.push(p("The college opens institution-wide. Its home carries campus tiles and the attention list "
-  + "(module fail-rate watch at 15%, the equity gap against 5 pp, the MNAR counter, the flagged anomaly). "
-  + "The modules screen lists all 40 modules with outcome rates and the difficulty league; the equity screen "
-  + "pairs the pass-any gap with the withdrawal gradient; the trends screen shows outcome mix, attendance, "
-  + "engagement and quitting per term."));
-shotFig("16_college_home", "College home: campus tiles and the attention list, data quality included.");
-shotFig("17_college_modules", "College modules: the league table with watch flags, searchable and exportable.");
-shotFig("19_college_equity", "Equity: the pass-any gap by band with the withdrawal gradient beside it.");
-shotFig("20_college_trends", "Trends: outcome mix, attendance, engagement and quitting per term.");
+  + "a Chart.js frontend with three personas. Every chart in the dashboard is shown here on its own — why "
+  + "that chart type, what it shows in the captured views, and the decision it serves. The college persona "
+  + "is institution-wide and opens without a sign-in; the student and instructor sign in by ID. All "
+  + "thresholds (60% risk line, 20%/25% absence, 7–9 h sleep, 30 active minutes) live in one config file, "
+  + "and every chart carries its own honesty note where it needs one."));
+
+children.push(h2("6.1  The student's charts"));
+children.push(p("The student's decisions are weekly and personal: should I worry about this course, can I "
+  + "still reach my target, am I sleeping enough. The captured student is enrolled in BUS205 Marketing with "
+  + "a standing of 59.7% against a class average of 58.1% — a realistic in-between case, exactly where a "
+  + "dashboard has to be useful."));
+chart("student_course_f1", "Your score per assessment vs the class average",
+  "A line for the student over a dashed class-average line, ordered by due week — a line because the "
+  + "question is trajectory across the term, not a one-off ranking. In the captured course the student's "
+  + "quiz 1 (53%) started below the class mean, the midterm (66%) beat it, and assignment 2 (60%) settled "
+  + "back onto it: the drift happened early and was recovered. The class average rides along so the score "
+  + "is always read relative to the cohort rather than in isolation. Serves the student's decision to "
+  + "catch a slide while there is still weight left to recover it.");
+chart("student_course_f2", "Where you stand in the class",
+  "The class standing distribution as a histogram with the student's position marked by an orange line. "
+  + "A percentile number alone hides the shape of the class: here the student (59.7%) sits just above the "
+  + "mean (58.1%) in the tallest bin, ahead of about 55% of classmates, with the full spread running from "
+  + "~25% to ~80%. The bins also show the trimmed low tail — few recorded standings below 30 — which is "
+  + "the MNAR footprint visible in the student's own view.");
+chart("student_course_f3", "Weekly absence rate",
+  "Bars of missed sessions per week, orange when a week crosses the red line, on a 50% axis (relaxed this "
+  + "phase from 0–100% so typical weeks read clearly). This student is the warning case: 35.7% absent "
+  + "overall and a fully-missed week 6, which is why the red banner above the charts states the "
+  + "consequence — past 25%, the final exam is at risk. The chart answers which weeks were missed, not "
+  + "just how much in total.");
+chart("student_course_f4", "Where your course weight stands",
+  "One stacked bar of the course weight: earned (17.9), lost (12.1) and still-to-come (70.0). The point "
+  + "is proportion — most of this course has not happened yet, so the standing is provisional and very "
+  + "recoverable. A donut was considered and rejected: a single part-to-whole bar reads faster and lines "
+  + "up with the target planner underneath it.");
+chart("student_course_f5", "The target planner: pick a final mark, get a per-item roadmap",
+  "Choosing a target (60/70/80/90) computes the average needed on the remaining weight and renders an "
+  + "item-by-item roadmap: the score needed per item, the points it banks, and the running total. In the "
+  + "capture, 70% needs a 75% average on the remaining 70%, and 90% is marked out of reach. It is a pure "
+  + "frontend calculation from the assessment weights, so it responds instantly and cannot disagree with "
+  + "the recorded grades — the honest version of a what-if simulator.");
+chart("student_item_fa", "One assessment clicked: the class distribution with your score marked",
+  "Clicking any assessment opens the class distribution for that item with the student's own score marked "
+  + "in orange, plus a verdict that reads the class median. The framing adapts: a low median means the "
+  + "item was hard for everyone and a below-average score is framed against that; a high median frames the "
+  + "same score as a preparation problem. Same data, different sentence — which is the honest way to talk "
+  + "about a grade.");
+children.push(h2("6.2  The health charts"));
+chart("health_f1", "Sleep hours per night",
+  "A daily line with a stepped weekly average and the 7–9 h healthy band in orange. The stepped average is "
+  + "the readable layer; the thin daily line stays visible so busy nights are not smoothed away. The "
+  + "captured student averages 6.5 h with 24 of the last 30 nights under the band — a count, not a "
+  + "judgement.");
+chart("health_f2", "Active minutes per day",
+  "The same construction for movement: daily active minutes against the 30-minute goal, with the weekly "
+  + "average stepping through. 16 of the last 30 days were under the goal — the goal line makes the gap "
+  + "readable without a single aggregate hiding it.");
+chart("health_f3", "Days at each stress level",
+  "Stress is ordinal 1–5, so the chart is a frequency count per level with the median in the caption — "
+  + "never a mean, because a mean assumes a spacing the scale never declared. The counts also show the "
+  + "tail: how many days sat at 4 or 5, which is where pressure actually shows.");
+chart("health_f4", "Days at each mood level",
+  "The same treatment for mood (1 = low, 5 = high). Showing stress and mood as twin frequency charts makes "
+  + "their inverse relationship visible without computing a single mean — the two scales move against each "
+  + "other, and the picture says so.");
+
+children.push(h2("6.3  The instructor's charts"));
+children.push(p("The instructor's decisions are about a class and a moment: who needs an email today, which "
+  + "item was too hard, where next term's crunch weeks are. The captured course is COM230 Machine Learning: "
+  + "275 active students, class average 61.2%, 119 students below that average, 62 at 25%+ absence, 4 "
+  + "withdrawn."));
+chart("icourse_f1", "Class grade distribution with the average marked",
+  "The standing histogram of the whole class with the average marked by a vertical line. It is the first "
+  + "honesty check for the instructor: the average (61.2%) plus the shape (a long low tail) say more than "
+  + "either alone, and the caption counts how many students sit below it (119).");
+chart("icourse_f2", "Mean vs median per assessment",
+  "Bars for the mean, a dashed line for the median, per graded item. The gap between the two is the skew "
+  + "detector: when the median sits below the mean, low scores are pulling the tail. The caption suggests "
+  + "re-teaching when the median falls below 60%.");
+chart("icourse_f3", "This semester vs past semesters",
+  "The course's average standing per term, with the instructor's own semesters shaded darker than "
+  + "colleagues'. The question is cohort drift: is this semester different, or is the course itself "
+  + "different? Past averages here sit at 60.5–61.5.");
+chart("icourse_f4", "Workload: weight due per week",
+  "Bars of assessment weight due each week with crunch weeks (≥30% due) in orange, plus a cumulative line. "
+  + "It answers the planning question — where the term's pressure lands — and doubles as a check on the "
+  + "assessment calendar: the reading week carries none.");
+chart("icourse_f5", "Class attendance by session",
+  "Stacked present/late/absent shares per session, with week/month/all tabs. In the captured month, "
+  + "attendance holds near 85% with the late share visible as its own layer — the chart separates the "
+  + "\"nearly on time\" students from the truly absent ones, which a single attendance rate would blur.");
+chart("icourse_f6", "Platform clicks vs standing",
+  "A scatter of total platform clicks against standing with a fitted line and Spearman's ρ = 0.35 in the "
+  + "caption — students who use the platform more tend to score higher — and the caption states plainly "
+  + "that this shows association, not cause. The evaluation notes a refinement: mean daily clicks would be "
+  + "fairer to students with fewer logged days.");
+chart("icourse_item_fa", "One assessment clicked: the item's distribution with the mean marked",
+  "The item's class distribution with full summary statistics in the caption (n, mean, median, SD, range, "
+  + "middle half), the below-50 count, and the non-submitter count. An instructor reads this before "
+  + "deciding whether an item was unfair or the topic needs re-teaching.");
+children.push(h2("6.4  The roster and teaching history"));
+children.push(p("Not every decision needs a chart. The roster tiles open searchable lists — everyone, below "
+  + "average, absent 25%+, upcoming items — each row clickable into the per-student view, each list "
+  + "exportable to CSV. The needs-attention page collects the same rows across all of the instructor's "
+  + "current courses with reasons and a priority level; for the captured course that is 275 active "
+  + "students, 119 below the class average, 62 at 25%+ absence, each row carrying its reasons (\"standing "
+  + "49.5%, 29% absent, recent drop in scores\")."));
+chart("ihistory_f1", "Average standing and pass rate per semester",
+  "Two lines over the instructor's terms: average standing and pass rate. The pass-rate line only fills "
+  + "in once a semester's final results are out — the current term's points are present but incomplete, "
+  + "and the chart says so rather than hiding them.");
+chart("ihistory_f2", "Final results per semester",
+  "Stacked counts of Distinction, Pass, Fail and Withdrawn per semester. Stacked counts, not percentages, "
+  + "so a smaller cohort reads as a smaller bar instead of a fake-looking rate.");
+
+children.push(h2("6.5  The college's charts"));
+children.push(p("The college persona is institution-wide and opens without a sign-in. Its decisions are "
+  + "slower and larger: where support goes, whether the college serves every band, how the campus is "
+  + "changing. Its home screen leads with campus tiles (1,999 students this term, 40 courses, 89.0% "
+  + "pass-any, 2.0% withdrawn, 84.8% attendance) and an attention list computed from thresholds: modules "
+  + "above the 15% fail line (BIO205 18.4%, COM101 17.7%, MTH205 17.0%, BUS205 16.2%), the equity gap "
+  + "against its 5 pp watch line, and the data-quality note — 48.1% of submission scores missing, the "
+  + "flagged ART230 anomaly preserved on purpose."));
+chart("clmodules_fC1", "The difficulty league: hardest 5 (red) vs easiest 5 (green)",
+  "Mean recorded score per module, hardest at the bottom. The league exists for moderation conversations: "
+  + "BIO205 (56.5) versus BUS101 (64.7) is an 8-point spread, and the chart makes it visible without "
+  + "ranking a whole department. The missing-scores caveat sits in the page footnote, because a module's "
+  + "recorded average runs high when its low scores vanish.");
+chart("clmodules_fC2", "Fail rate per module, watch line at 15%",
+  "Every module's share of Fail results, orange above the watch line. The flagged set (BIO205, COM101, "
+  + "MTH205, BUS205) is the support-targeting list; the table beside it carries the counts so nobody "
+  + "reacts to a rate computed on a handful of students.");
+chart("clmodule_fC3", "One module's score distribution",
+  "The module's graded scores as a histogram. The low tail is partly MNAR — missing scores are mostly low "
+  + "ones — so the shape reads optimistic, and the page says so.");
+chart("clmodule_fC4", "One module's final results",
+  "The module's outcome mix across all completed terms (Pass, Distinction, Fail, Withdrawn), as counts — "
+  + "a module-level summary the college can compare against the campus mix of 89.0% pass-any.");
+chart("cequity_fC5", "Pass-any rate by IMD band",
+  "Pass-any per band (1 = most deprived). The pooled gap between bands 8–10 and 1–3 is 4.4 pp (89.9% vs "
+  + "85.4% in the captured view), and the caption carries the effect size — Cramér's V 0.052, a real but "
+  + "weak association. Both halves, always.");
+chart("cequity_fC6", "Withdrawal rate by IMD band",
+  "The other half of the equity story: withdrawal climbs from 1.2% in band 1 to 4.7% in band 10. "
+  + "Deprivation shows up first as leaving, not failing — which changes what support should target.");
+chart("ctrends_fC7", "Outcome mix per term",
+  "Stacked Pass / Distinction / Fail / Withdrawn per term. The stability is the finding: 76.5/12.5/9.0/2.0 "
+  + "holds across all completed terms, and the live term is partial by design.");
+chart("ctrends_fC8", "Attendance per term",
+  "Campus attendance per term: flat at 84.7–84.9%. An honest null — the chart stays in the catalogue so "
+  + "the dashboard cannot accidentally invent a trend.");
+chart("ctrends_fC9", "Engagement per term",
+  "Mean clicks per platform record: ~10.5 in completed terms, slightly lower in the live snapshot (partial "
+  + "at week 8).");
+chart("ctrends_fC10", "When students quit",
+  "Withdrawals by term week: an early wave from week 3 (83), a lull, then a rise to 104 in week 9 after "
+  + "the midterm. The shape — not the total — is the message: two windows where retention support could "
+  + "land.");
 
 // ---------------- 7. limitations ----------------
 children.push(h1("7.  Limitations"));
@@ -468,27 +606,6 @@ children.push(bullet("Live-term predictions. ", "Predicted marks run low because
   + "conservative; the p(pass) ranking and the standing median are the fairer outputs."));
 children.push(bullet("Late group is empty. ", "The timeliness comparison cannot show a difference because "
   + "no submission is late; reported as the null it is."));
-
-// ---------------- 8. what comes next ----------------
-children.push(h1("8.  What comes next"));
-children.push(bullet("Prediction layer. ", "The Phase 3 model's pass probabilities (4,806 of 8,000 live "
-  + "enrollments below 0.5) can rank the instructor's needs-attention roster by likelihood; the "
-  + "coefficients already exist."));
-children.push(bullet("Deadline-week markers. ", "The sleep chart's dips line up with each student's own "
-  + "midterm and final weeks; marking them explains the pattern in place."));
-children.push(bullet("Missing-grade counts. ", "Beside every class average, turning the MNAR footnote into "
-  + "a number on the screen."));
-children.push(bullet("Fairer engagement axis. ", "Mean daily clicks replaces raw totals on the scatter."));
-
-// ---------------- appendix ----------------
-children.push(h1("Appendix A.  Reproducibility"));
-children.push(p("Environment: Python 3.12 (standard library + duckdb; no numpy/pandas/scipy in the analysis "
-  + "path), matplotlib only for figure rendering, pandas + Flask for the dashboard backend. The p-value "
-  + "self-test passes 7/7 reference checks; two consecutive catalogue runs produce byte-identical JSON. "
-  + "Chain: the pipeline (gen → messy → cleaning, seed \"MyCampus\"), then python3 -m eda --in data/cleaned "
-  + "--tables data/phase3_tables --charts charts_phase3, then the dashboard (python -m backend.app) and "
-  + "its screenshot harness (node phase4/shoot.mjs). This document rebuilds with node make_docx.mjs. The "
-  + "dashboard reads only data/cleaned/."));
 
 // ---------------- document ----------------
 const doc = new docx.Document({
