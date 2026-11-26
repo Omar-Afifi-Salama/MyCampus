@@ -168,4 +168,70 @@ def section_T(db, v):
                  "so timeliness is measured on ALL submissions while scores "
                  "are measured on graded ones — the two never mix"),
     }
+
+    # ---- T4 drop-week histogram: when do students quit? ----------------------
+    rows = db.execute("""
+        SELECT CAST(least(12, greatest(1,
+                 FLOOR(DATEDIFF('day', t.start_date, e.unregistered_on) / 7) + 1)) AS INT) AS w,
+               COUNT(*)
+        FROM {e} e
+        JOIN {o} o USING(offering_id)
+        JOIN {t} t ON o.term_id = t.term_id
+        WHERE e.final_result = 'Withdrawn' AND e.unregistered_on IS NOT NULL
+          AND NOT t.is_current
+        GROUP BY 1 ORDER BY 1
+    """.format(e=v("enrollments"), o=v("course_offerings"), t=v("terms"))).fetchall()
+    dw = {int(w): int(n) for w, n in rows}
+    total_wd = sum(dw.values())
+    T["T4"] = {
+        "definition": ("completed terms: the week (relative to term start) in "
+                       "which withdrawn students deregistered — the shape of "
+                       "quitting across the term"),
+        "by_week": [{"week": w, "withdrawn": dw.get(w, 0)} for w in range(1, 13)],
+        "total_withdrawn": total_wd,
+        "peak_week": (max(dw, key=lambda w: (dw[w], -w)) if dw else None),
+        "note": ("withdrawal is rare in this world (%d of 32,000 completed "
+                 "enrollments), so the histogram reads on small counts" % total_wd),
+    }
+
+    # ---- T5 weekday rhythms: attendance and clicks by day of week ------------
+    att = db.execute("""
+        SELECT isodow(l.date) AS dw,
+               SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END),
+               COUNT(*)
+        FROM {a} a JOIN {l} l USING(lecture_id)
+        JOIN {o} o USING(offering_id)
+        JOIN {t} t ON o.term_id = t.term_id
+        WHERE NOT t.is_current
+        GROUP BY 1 ORDER BY 1
+    """.format(a=v("attendance"), l=v("lectures"), o=v("course_offerings"),
+               t=v("terms"))).fetchall()
+    clk = db.execute("""
+        SELECT isodow(a.date) AS dw,
+               SUM(try_cast(a.clicks AS DOUBLE)), COUNT(*)
+        FROM {a} a
+        JOIN {o} o USING(offering_id)
+        JOIN {t} t ON o.term_id = t.term_id
+        WHERE NOT t.is_current
+        GROUP BY 1 ORDER BY 1
+    """.format(a=v("activity"), o=v("course_offerings"), t=v("terms"))).fetchall()
+    dow_name = {1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun"}
+    att_by = {int(d): (k, n) for d, k, n in att}
+    clk_by = {int(d): (k, n) for d, k, n in clk}
+    T["T5"] = {
+        "definition": ("day-of-week rhythms, completed terms: attendance rate "
+                       "by the weekday of the session, and mean clicks per "
+                       "student-day by weekday (duckdb dayofweek: 1=Mon … 7=Sun)"),
+        "attendance_by_weekday": [{"weekday": dow_name.get(int(d), str(d)),
+                                   "rate_pct": r(100.0 * k / n, 2) if n else None,
+                                   "n_sessions": n}
+                                  for d, (k, n) in sorted(att_by.items())],
+        "clicks_by_weekday": [{"weekday": dow_name.get(int(d), str(d)),
+                               "mean_clicks": r(k / n, 2) if n else None,
+                               "n_days": n}
+                              for d, (k, n) in sorted(clk_by.items())],
+        "note": ("the honest-null candidate: in a synthetic world the weekday "
+                 "effect may simply not exist, and saying so beats inventing "
+                 "a rhythm"),
+    }
     return T

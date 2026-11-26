@@ -6,6 +6,11 @@ from .constants import TRAIN_TERMS, VAL_TERM, C5_FEATURES
 from .stats import (r, solve, ols_fit, irls_logit, predict_logit,
                     auc_ours, brier_ours)
 
+CAL_WEEK = 1   # the week whose model feeds the calibration / fairness figures:
+               # the least-informed model (behaviour only, no grades yet), so
+               # predictions genuinely span the range — later weeks are
+               # saturated because score-so-far nearly IS the final mark
+
 
 def build_week_features(en_rows, items_by_en, clicks_week_by_en, att_week_by_en,
                         held_by_offer_week, cur_week):
@@ -94,9 +99,11 @@ def section_C5(ctx, cur_week):
                                "treat nulls as not-yet-graded, which skews "
                                "running-score features low — see "
                                "cleaning_report.recovery.mnar"),
-        "per_week": [], "live": {},
+        "per_week": [], "live": {}, "calibration": None, "fairness": None,
     }
     models = {}
+    freeze_val = None
+    freeze_band = None
     for w in range(1, 13):
         tr = [t for t in by_week[w] if t[1] in TRAIN_TERMS and t[3] is not None]
         va = [t for t in by_week[w] if t[1] == VAL_TERM and t[3] is not None]
@@ -106,7 +113,8 @@ def section_C5(ctx, cur_week):
         ytr = [t[3] for t in tr]
         yva = [t[3] for t in va]
         coef, resid_sd = ols_fit(Xtr, ytr)
-        errs = [yva[i] - p for i, p in enumerate(ols_predict(coef, Xva))]
+        pmarks_v = ols_predict(coef, Xva)
+        errs = [yva[i] - p for i, p in enumerate(pmarks_v)]
         n_v = len(errs)
         mae = sum(abs(e) for e in errs) / n_v
         rmse = math.sqrt(sum(e * e for e in errs) / n_v)
@@ -118,6 +126,13 @@ def section_C5(ctx, cur_week):
         pva = predict_logit(beta, Xva)
         yva_bin = [1.0 if v >= 40.0 else 0.0 for v in yva]
         models[w] = (coef, beta)
+        if w == cur_week:
+            # keep the freeze-week validation rows: they feed the calibration
+            # diagram and the per-band fairness slice (the MARK prediction —
+            # it has genuine spread, unlike the near-deterministic logistic)
+            freeze_val = list(zip(pmarks_v, yva, errs))
+            freeze_band = band
+
         out["per_week"].append({
             "week": w, "n_train": len(tr), "n_val": n_v,
             "mae": r(mae, 2), "rmse": r(rmse, 2),
@@ -145,4 +160,81 @@ def section_C5(ctx, cur_week):
             "note": ("uses the week-%d fitted models on current-term (2026A) "
                      "features; outcome unknown, these are live faces only" % cur_week),
         }
+
+    # ---- calibration: does a predicted 60 actually come in at 60? -----------
+    # freeze-week model on the validation term: bin the predicted MARK by
+    # decile, compare with the observed mean mark in each bin.  (The mark
+    # prediction has genuine spread; the near-deterministic pass probability
+    # piles at 0 and 1 and cannot fill a reliability diagram.)
+    if freeze_val:
+        lo_all = min(pv for pv, _, _ in freeze_val)
+        hi_all = max(pv for pv, _, _ in freeze_val)
+        width = (hi_all - lo_all) / 10.0 if hi_all > lo_all else 1.0
+        bins = []
+        for k in range(10):
+            lo_, hi_ = lo_all + k * width, lo_all + (k + 1) * width
+            grp = [(pv, yv) for pv, yv, _ in freeze_val
+                   if (lo_ <= pv < hi_ or (k == 9 and lo_ <= pv <= hi_all))]
+            if not grp:
+                continue
+            pred = sum(pv for pv, _ in grp) / len(grp)
+            obs = sum(yv for _, yv in grp) / len(grp)
+            bins.append({"bin": "%.0f-%.0f" % (lo_, hi_), "n": len(grp),
+                         "predicted": r(pred, 2), "observed": r(obs, 2)})
+        gap = None
+        if len(bins) >= 2:
+            gap = sum(abs(b["predicted"] - b["observed"]) * b["n"]
+                      for b in bins) / sum(b["n"] for b in bins)
+        out["calibration"] = {
+            "definition": ("freeze-week (week %d) mark model on the validation "
+                           "term: predicted marks binned by decile vs the "
+                           "observed mean mark in each bin; a perfectly "
+                           "calibrated model sits on the diagonal" % cur_week),
+            "bins": bins,
+            "mean_abs_gap_pp": r(gap, 2) if gap is not None else None,
+        }
+
+    # ---- fairness: is the model equally good for every IMD group? ----------
+    if freeze_val and ctx.get("imd_by_en"):
+        en_rows = ctx["en_rows"]
+        band_of = ctx["imd_by_en"]
+        groups = {"1-3": [], "4-7": [], "8-10": []}
+        for row in by_week.get(cur_week, []):
+            if row[1] != VAL_TERM or row[3] is None:
+                continue
+            b = band_of.get(row[0])
+            if b is None:
+                continue
+            grp = ("1-3" if b <= 3 else "4-7" if b <= 7 else
+                   "8-10" if b <= 10 else None)
+            if grp is not None:
+                groups[grp].append(row)
+        fair = []
+        if any(groups.values()):
+            coef, beta = models[cur_week]
+            for grp, rows in groups.items():
+                if not rows:
+                    continue
+                Xg = cols_from_rows(rows)
+                preds = ols_predict(coef, Xg)
+                errs = [rows[i][3] - preds[i] for i in range(len(rows))]
+                pva_g = predict_logit(beta, Xg)
+                ybin = [1.0 if x[3] >= 40.0 else 0.0 for x in rows]
+                cov = sum(1 for e in errs if abs(e) <= (freeze_band or 0)) / len(errs)
+                fair.append({"band_group": grp, "n": len(rows),
+                             "mae": r(sum(abs(e) for e in errs) / len(errs), 2),
+                             "coverage": r(cov, 3),
+                             "mean_p_pass": r(sum(pva_g) / len(pva_g), 3)})
+            if fair:
+                fair.sort(key=lambda x: x["band_group"])
+                out["fairness"] = {
+                    "definition": ("freeze-week (week %d) mark-model error on "
+                                   "the validation term, split by IMD band "
+                                   "group; a fair model shows similar MAE and "
+                                   "coverage everywhere" % cur_week),
+                    "per_band_group": fair,
+                    "note": ("MAE on the cleaned layer runs low because MNAR "
+                             "nulls keep score-so-far conservative for "
+                             "everyone — compare GROUPS, not the level"),
+                }
     return out

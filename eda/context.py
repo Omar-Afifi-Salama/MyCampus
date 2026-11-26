@@ -52,8 +52,13 @@ def build_ctx(db):
             "SELECT offering_id, week, n_held FROM held_offer_week "
             "ORDER BY offering_id, week").fetchall():
         held_by_offer_week.setdefault(off, {})[int(w)] = n
+    # IMD band per enrollment (for the fairness slice in section_C5)
+    imd_by_en = {en: (int(b) if b is not None else None) for en, b in db.execute(
+        "SELECT enrollment_id, try_cast(imd_band AS INT) FROM en_base "
+        "WHERE try_cast(imd_band AS INT) IS NOT NULL").fetchall()}
 
     return {"en_feat": en_feat, "en_rows": en_rows, "items_by_en": items_by_en,
             "clicks_week_by_en": clicks_week_by_en,
             "att_week_by_en": att_week_by_en,
-            "held_by_offer_week": held_by_offer_week}
+            "held_by_offer_week": held_by_offer_week,
+            "imd_by_en": imd_by_en}

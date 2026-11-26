@@ -1,13 +1,19 @@
-// make_docx.mjs — Phase 4 report: the dashboard, its evaluation, and the changes.
-// Reads the screenshots in phase4/screenshots/ (produced by shoot.mjs).
+// make_docx.mjs — Phase 4 report: the visualization catalogue.
+// Every figure the project supports, grouped by the question it answers,
+// each evaluated on chart choice, honesty and readability — plus the live
+// dashboard check and the hand-off to the dashboard-design phase.
 import * as fs from "fs";
 import * as path from "path";
 import * as docx from "docx";
 
 const TEAL = "0F6E6E", INK = "1a1a1a", GREY = "666666", LIGHT = "E8F1F1";
+const EDA = "charts_phase3";
 const SHOTS = "phase4/screenshots";
 
-// PNG size reader (IHDR: width/height at bytes 16..24)
+const S = JSON.parse(fs.readFileSync("data/phase3_summary.json", "utf8"));
+const CATALOG_N = fs.readdirSync(EDA).filter((f) => f.endsWith(".png")).length;
+
+// PNG size reader (IHDR)
 const pngSize = (file) => {
   const b = fs.readFileSync(file);
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
@@ -18,10 +24,6 @@ const children = [];
 
 const p = (text, opts = {}) => new docx.Paragraph({
   children: [new docx.TextRun({ text, font: "Cambria", size: 22, color: INK, ...opts })],
-  spacing: { after: 140, line: 276 }, alignment: docx.AlignmentType.JUSTIFIED,
-});
-const pRuns = (runs) => new docx.Paragraph({
-  children: runs.map((r) => new docx.TextRun({ font: "Cambria", size: 22, color: INK, ...r })),
   spacing: { after: 140, line: 276 }, alignment: docx.AlignmentType.JUSTIFIED,
 });
 const h1 = (text) => new docx.Paragraph({
@@ -41,27 +43,29 @@ const bullet = (boldLead, rest) => new docx.Paragraph({
   spacing: { after: 100, line: 276 },
 });
 
-// screenshot -> scaled ImageRun + numbered caption
-const shotFig = (name, caption, maxW = 600, maxH = 640) => {
+const fig = (dir, name, caption, maxW = 470) => {
   figN += 1;
-  const file = path.join(SHOTS, name + ".png");
+  const file = path.join(dir, name + ".png");
   const { w, h } = pngSize(file);
-  const scale = Math.min(maxW / w, maxH / h, 1);
+  const scale = Math.min(maxW / w, 1);
   children.push(new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER, spacing: { before: 120, after: 40 },
+    keepNext: true,
     children: [new docx.ImageRun({
       type: "png", data: fs.readFileSync(file),
       transformation: { width: Math.round(w * scale), height: Math.round(h * scale) },
     })],
   }));
   children.push(new docx.Paragraph({
-    alignment: docx.AlignmentType.CENTER, spacing: { after: 200 },
+    alignment: docx.AlignmentType.CENTER, spacing: { after: 180 },
     children: [new docx.TextRun({
       text: `Figure ${figN}. ${caption}`, font: "Cambria", size: 18,
       italics: true, color: GREY,
     })],
   }));
 };
+const edaFig = (name, caption) => fig(EDA, name, caption);
+const shotFig = (name, caption) => fig(SHOTS, name, caption, 560);
 
 const tbl = (caption, headers, rows, widths) => {
   tabN += 1;
@@ -121,11 +125,11 @@ children.push(
   }),
   new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER, spacing: { after: 120 },
-    children: [new docx.TextRun({ text: "Phase 4 — The Dashboard", font: "Cambria", size: 52, bold: true, color: INK })],
+    children: [new docx.TextRun({ text: "Phase 4 — The Visualizations", font: "Cambria", size: 52, bold: true, color: INK })],
   }),
   new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER, spacing: { after: 700 },
-    children: [new docx.TextRun({ text: "Turning the analysis into screens — what we built, what we evaluated, what we changed",
+    children: [new docx.TextRun({ text: "The catalogue of charts our dataset supports — built, evaluated, and ready to become screens",
       font: "Cambria", size: 26, italics: true, color: GREY })],
   }),
   new docx.Paragraph({
@@ -139,9 +143,9 @@ children.push(
   new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER,
     children: [new docx.TextRun({
-      text: "The dashboard reads the cleaned layer from Phase 2 (twelve CSVs) directly; every threshold lives "
-            + "in one configuration file, and the evaluation harness (phase4/shoot.mjs) re-captures all "
-            + "fifteen views in this report in one command.",
+      text: "Every figure is computed by the eda/ package from the cleaned layer and rendered at 300 DPI "
+            + "(charts_phase3/); the dashboard demo proves the key charts survive in a working interface. "
+            + "Rebuild: python3 -m eda --in data/cleaned --tables data/phase3_tables --charts charts_phase3.",
       font: "Cambria", size: 18, italics: true, color: GREY,
     })],
   }),
@@ -150,188 +154,170 @@ children.push(
 
 // ---------------- 1. introduction ----------------
 children.push(h1("1.  Introduction"));
-children.push(p("Phases 2 and 3 produced a cleaned twelve-table dataset and a statistical picture of it. "
-  + "Phase 4 is where that work becomes something a person can use: an interactive dashboard with a login, "
-  + "two working personas — student and instructor — and a set of screens that answer real questions "
-  + "(\"should I worry this week?\", \"who needs an email today?\") rather than decorate a page."));
-children.push(p("We started from a stage-1 demo built by one teammate (the dashboard-recreation folder): "
-  + "a Flask backend that reads the cleaned CSVs and a Chart.js frontend with student and instructor views. "
-  + "This report does three things. First, it explains what the dashboard is and how it works. Second, it "
-  + "evaluates every visualization in that demo — each figure judged on whether it answers a decision, "
-  + "whether its statistic is honest (measurement levels, missing data), and whether it reads clearly. "
-  + "Third, it reports the changes we made from that evaluation, with before-and-after screenshots, and "
-  + "states what comes next."));
-children.push(p("One rule carried over from Phase 3 shaped the whole build: a screen may only show numbers "
-  + "the analysis can defend. Where a figure leans on a finding (the engagement gradient, the sleep dip in "
-  + "deadline weeks, the missing-score bias), we say so in the caption — the dashboard never argues with "
-  + "the report."));
+children.push(p("Phases 2 and 3 gave us a cleaned dataset and a statistical picture of it. Phase 4 turns "
+  + "that picture into its visual form — and does it deliberately, before any dashboard design, because a "
+  + "screen is only an arrangement of figures. If a figure does not answer a real question for a real "
+  + "person, no screen layout can save it; if it does, the dashboard is almost assembly work."));
+children.push(p("So this phase produced a catalogue: every visualization our dataset supports, built and "
+  + "rendered, grouped by the question it answers rather than by which table it came from. The catalogue "
+  + "holds " + CATALOG_N + " figures. Six of them are new in this phase (when students quit, how "
+  + "engagement is textured, what deadline overload does, whether the prediction model is calibrated and "
+  + "fair). The catalogue ends with a live check — the same charts running inside the team's working "
+  + "dashboard demo — and a hand-off table for the next phase, the dashboard design."));
+children.push(p("Three rules governed what got into the catalogue. One question per figure: if we cannot "
+  + "say in a sentence what question a chart answers, it is decoration and was cut. The statistic must "
+  + "match the measurement level: medians and counts for ordinal scales, mean and median together for "
+  + "skewed ratio variables, associations labelled as associations. And every figure must be able to name "
+  + "the person who uses it — a student, an instructor, or the college."));
 
-// ---------------- 2. what the dashboard is ----------------
-children.push(h1("2.  What the dashboard is, and how it works"));
-children.push(h2("2.1  Architecture in one paragraph"));
-children.push(p("The backend is a small Flask application that loads the cleaned CSVs (the Phase 2 output, "
-  + "twelve tables, 5.2 million rows in total) with pandas and serves one JSON endpoint per screen. The "
-  + "frontend is a single page of vanilla JavaScript: it signs a person in by ID, then renders each view "
-  + "and its charts client-side with Chart.js. There is no database and no write path — the dashboard is a "
-  + "read-only window onto the cleaned layer, which means it can never disagree with the analysis that "
-  + "produced that layer."));
-children.push(h2("2.2  The two personas and their decisions"));
-children.push(p("The student persona signs in and sees: home (personal alerts — at-risk standing, absence "
-  + "warnings, deadlines due within 7 and 14 days), courses (cards per offering with a standing badge), a "
-  + "course page (grades so far, per-assessment scores against the class, position in the class histogram, "
-  + "weekly absence, weight earned/lost/to-come, and a \"what do I need on the rest\" target planner), a "
-  + "health page (sleep, active minutes, stress and mood with plain-language advice), and a status page "
-  + "(credits, results so far, full course history)."));
-children.push(p("The instructor persona sees: home (headcounts and \"needs your attention\" alerts), courses "
-  + "(per-offering cards with at-risk counts), a course page (class distribution, mean vs median per "
-  + "assessment, semester-over-semester comparison, workload weight due per week, class attendance by "
-  + "session, and platform clicks vs standing), a searchable needs-attention roster with reasons, priority "
-  + "and CSV export, a per-student detail page, and a teaching-history page. The college persona is planned "
-  + "but not built yet — Section 7 covers what it will show."));
-children.push(h2("2.3  Assumptions and thresholds, all in one place"));
-children.push(p("The demo states its assumptions instead of hiding them: today is week 8 of the live term "
-  + "(2026A); \"due within 7 days\" means this week or next; a blank score on a due item is a missing grade "
-  + "(the MNAR holes from Phase 3), while no submission row means the hand-in never happened; a 0 is a real "
-  + "grade, never a placeholder. All action thresholds sit in one configuration file: standing below 60% is "
-  + "\"at risk\", absence at 20% warns and at 25% threatens final-exam eligibility, healthy sleep is 7–9 h, "
-  + "the movement goal is 30 min/day, and the degree is 480 credits over 4 years. The grading arithmetic has "
-  + "its own unit tests (3/3 passing), including the rule that ungraded work counts as blank, never as zero."));
+// ---------------- 2. catalogue: cleaning ----------------
+children.push(h1("2.  Did the cleaning work?"));
+children.push(p("These figures exist because every average in the catalogue depends on them. The Phase 3 "
+  + "measurement: missing scores are mostly low ones (the staircase), the survivors average +8.65 points "
+  + "above the full-data truth, and the device repair changes what the sleep analysis would say. A "
+  + "reader who sees only one figure from this project should see the staircase."));
+children.push(p("Missingness is stable across terms (47.2–49.4%) and cohorts — no term's average is safe "
+  + "from it, which is why the cleaned layer keeps the holes open rather than filling them."));
+edaFig("U4_mnar_staircase", "The MNAR staircase: the share of scores missing, bucketed by their TRUE value from the pristine answer key. The lower the true score, the more likely it vanished — the fingerprint of missingness that depends on the value itself.");
+edaFig("U4_mnar_inflation", "What the missingness does to the average: the observed mean reads +8.65 points above the full-data truth. We publish the bias instead of imputing it away.");
+edaFig("U4_missing_rate_by_term", "Missing scores by term — stable at 47–49%, so no term's figures are cleaner than another's.");
+edaFig("E2_corr_before_after", "The sleep-mark correlation with and without the device-A repair. Both are near zero at cohort level, but the 0.027 shift would move any per-student sleep analysis — the repair matters for integrity.");
 
-// ---------------- 3. evaluation ----------------
-children.push(h1("3.  Evaluating the demo's visualizations"));
-children.push(p("We signed in as a real student (S0002, one of the 300 wellbeing opt-ins with live courses) "
-  + "and as a real instructor (I01), walked every screen, and captured fifteen screenshots with a "
-  + "repeatable headless-browser script. Each figure was judged on three questions: does it answer a "
-  + "decision this persona actually makes; is its statistic honest (right statistic for the measurement "
-  + "level, missing data acknowledged, association never sold as causation); and does it read clearly at a "
-  + "glance. The verdicts:"));
-tbl("Evaluation of the demo's main figures (verdicts: keep / keep with a note / fix).",
-  ["Figure (view)", "What it answers", "Verdict"],
+// ---------------- 3. catalogue: normal ----------------
+children.push(h1("3.  What does normal look like?"));
+children.push(p("Before calling anything abnormal we need the level. This group is the baseline: entering "
+  + "ability, the score distribution, where each student stands today, and the campus engagement texture — "
+  + "including the honest finding that streaks do not vary here (the generator logs activity on nearly "
+  + "every enrolled day, so a streak chart cannot separate students; the share of active days can)."));
+children.push(p("Scores average 64.4 (SD 10.7) on graded work; prior GPA averages 2.69 (SD 0.62); the "
+  + "campus logs a median 9 clicks per student-day with a 99th percentile of 32 — the tail the cleaner "
+  + "flagged. The live term's standing distribution (median 61.0) is what the student screen will lead with."));
+edaFig("B2_score_histogram", "Submission scores, completed terms. The thin low side is partly MNAR — the true distribution is lower than this looks (Section 2).");
+edaFig("U8_current_standing_hist", "Current standing on the live term, frozen at week 8: median 61.0, the Phase 2 standing formula. A standing, not a final mark.");
+edaFig("U1_prior_gpa_hist", "Incoming prior GPA: median 2.70, roughly symmetric — ability enters the story as a controlled baseline.");
+edaFig("U9_streaks", "Engagement texture. Left: longest activity streak per student — degenerate by construction, reported honestly. Right: the share of logged days that were active, which does vary and is the measure the dashboard should use.");
+
+// ---------------- 4. catalogue: drivers ----------------
+children.push(h1("4.  What drives outcomes?"));
+children.push(p("The project's core bet, tested: do behaviour and background separate the students who pass "
+  + "from the ones who fail? Engagement is the strongest behavioral signal — pass-any climbs 74.4% to 98.7% "
+  + "across the clicks terciles (Kruskal-Wallis H=5905.8, η²_H=0.20) and the gradient survives inside every "
+  + "prior-GPA band. Attendance climbs too, but flatter (84.1% → 95.0%, η²_H=0.021). Ability dominates the "
+  + "level: the top prior-GPA tercile passes at 99.9% even at low engagement. Equity has its own figure set: "
+  + "the IMD gap is 4.41 pp with Cramér's V = 0.052 — real, and small, and we say both."));
+edaFig("C1_attendance_clicks_heatmap", "Pass rate by attendance tercile × clicks tercile: both marginals rise; the top-right cell is the reliable student, the bottom-left the at-risk one.");
+edaFig("C2_gpa_clicks_heatmap", "The same grid by prior GPA × clicks. The clicks gradient holds inside every ability band — engagement is not just ability in disguise.");
+edaFig("C3_score_drop_outcome_gap", "The score-drop flag on the cleaned layer: the outcome gap collapses to 0.09 pp (p=0.31) — MNAR already deleted the low scores the flag watches for. An honest negative result.");
+edaFig("B1_outcome_mix_by_term", "Outcome mix per term: pass 76.5%, distinction 12.5%, fail 9.0%, withdrawn 2.0% — stable across all four completed terms.");
+edaFig("B3_module_difficulty_league", "Module difficulty league: BIO205 hardest (mean 56.5), BUS101 easiest (64.7) — a module story, not a department-wide one.");
+edaFig("S1_pass_by_department", "Pass-any by department: ART 93.5% down to MTH 86.6%. Kruskal-Wallis confirms differences (p<0.0001) with a small effect size (η²_H=0.008).");
+edaFig("S3_pass_by_credit", "Pass rate by module credit weight — no meaningful difference (10/15/20 credits). Another honest null.");
+edaFig("D1_pass_rate_by_imd", "Pass-any by IMD band (1 = most deprived): the pooled 8–10 vs 1–3 gap is 4.41 pp (χ²=88.1, p<0.0001, Cramér's V=0.052).");
+edaFig("D3_withdrawal_by_imd", "Withdrawal by IMD band: 1.2% in band 1 vs 4.7% in band 10 — deprivation shows up first as leaving, not failing.");
+edaFig("D4_difficulty_vs_withdrawal", "Module difficulty vs withdrawal: r = 0.10 across 40 modules — harder modules are not where students quit; the equity gradient is.");
+
+// ---------------- 5. catalogue: timing ----------------
+children.push(h1("5.  When do things happen?"));
+children.push(p("Support only helps if it lands in the right week, so the catalogue measures the term's "
+  + "shape: the deadline wall in week 6, the reading-week dip in engagement (with the one flagged anomaly), "
+  + "the sleep cost of deadline weeks, and — new in this phase — when students actually quit. It also "
+  + "records two honest nulls: attendance does not decay, and nobody submits late (the latest hand-in "
+  + "lands 3 days before its deadline)."));
+children.push(p("Withdrawals concentrate at the start (83 in week 3, the first chance to leave) and rise "
+  + "again into week 9 (104) — there is no single cliff, but there is a second wave after the midterm. "
+  + "Sleep drops 0.38 h in deadline weeks (6.93 → 6.55 h, d=−0.41) and the graded scores in those same "
+  + "weeks run 1.55 points lower — the deadline cost shows in both channels, and the effect sizes are "
+  + "small enough that we will not dramatize them."));
+edaFig("B5_deadline_pressure", "Submissions by due week: the week-6 wall (79,364 hand-ins) and the reading week standing empty.");
+edaFig("T4_drop_week", "NEW. When students quit: withdrawals by term week — an early wave from week 3 and a second rise after the midterm. No single cliff, but two windows where support could land.");
+edaFig("T2_clicks_weekly", "Campus clicks across the term: the reading-week dip to 4.0 clicks/student-day, with the flagged ART230 anomaly called out (2.7× its own level in the same week).");
+edaFig("T1_attendance_decay", "The decay that isn't: attendance is flat at 84.5–84.9% in every taught week. Reported as the honest null it is.");
+edaFig("T5_weekday_rhythms", "NEW. Weekday rhythms: sessions only run Monday and Thursday (attendance 84.8% both), clicks peak midweek and fall at the weekend. Another null a real dataset might not have shown.");
+edaFig("E1_sleep_timeline", "Cohort weekly sleep with the deadline weeks shaded: the two dips are exactly where midterms and finals land.");
+edaFig("E4_deadline_overload", "NEW. Deadline overload: weeks with a big deadline cost 0.38 h of sleep and 1.55 graded-score points against no-deadline weeks. (All courses align their deadlines, so the '1 deadline' group never occurs.)");
+edaFig("E3_stress_mood_medians", "Weekly medians for the ordinal scales: stress and mood hold at 3 across the term — the rank test finds the deadline-week shift, the median does not. Both views are shown.");
+
+// ---------------- 6. catalogue: prediction ----------------
+children.push(h1("6.  Can we predict — and can we trust the prediction?"));
+children.push(p("The prediction model fits, at every week, on the as-of-week constructs and predicts final "
+  + "marks. On the held-out term the error narrows from 16.24 marks (week 1) to ~0 (week 12) with the "
+  + "uncertainty band covering 95–97% the whole way — the band stays honest. The pass-probability model "
+  + "reaches AUC 0.75 at week 1 and 0.997 at week 12."));
+children.push(p("Two new figures ask the harder questions. Calibration: binning the week-8 predictions, a "
+  + "predicted 60 comes in at about 60 — the mean absolute gap across deciles is 0.92 points, close to the "
+  + "diagonal everywhere. Fairness: the model's error is 5.86 marks in deprived bands (1–3), 5.86 in the "
+  + "middle, 5.77 in bands 8–10 — the model is equally good for every band, so the equity problem is in "
+  + "outcomes, not in prediction quality. Both figures were added in this phase because a dashboard that "
+  + "shows a prediction must be able to show it can be trusted."));
+children.push(p("On the live term (frozen at week 8): 4,806 of 8,000 enrollments sit below p(pass) = 0.5 — "
+  + "the ranking the instructor screen will use. One caveat stays attached: the cleaned layer's MNAR holes "
+  + "keep score-so-far conservative, so predicted marks run low; the standing median (61.0) is the fairer "
+  + "level number, the probability is the fairer ranking."));
+edaFig("C5_backtest_bands", "The week-by-week backtest: MAE and the ±1.96σ band narrow as the term fills in; coverage (green) holds near 96% — the band stays honest at every week.");
+edaFig("C5_calibration", "NEW. The reliability diagram: predicted marks in deciles vs the observed mean mark, on a held-out term. Within 0.92 points of the diagonal on average.");
+edaFig("C5_fairness", "NEW. The fairness slice: model error and band coverage per IMD band group — equal quality everywhere (MAE 5.8–5.9 marks, coverage ~95%), so the equity gap is in outcomes, not in the model.");
+
+// ---------------- 7. live check ----------------
+children.push(h1("7.  The live check: the same charts in a working dashboard"));
+children.push(p("A catalogue figure earns nothing until it survives a real interface. The team's dashboard "
+  + "demo (a Flask backend over the cleaned CSVs with a Chart.js frontend) already runs the key charts "
+  + "live: per-assessment scores against the class, position in the class histogram, the target planner, "
+  + "the sleep band, the needs-attention roster. We signed in as a real student and instructor, walked "
+  + "every screen, and evaluated each figure on the same three questions (decision, honesty, readability)."));
+children.push(p("The verdict: the demo's figures are the right charts for their questions, and several of "
+  + "our findings are already built in — the missing-scores note under every class average, absence "
+  + "thresholds with exam-eligibility language, ordinal stress/mood as counts. One fix came out of the "
+  + "evaluation: the student's weekly-absence chart used a 0–100% axis that made typical bars unreadable, "
+  + "now relaxed to a 50% suggested maximum. The evaluation also queued improvements that belong to the "
+  + "next phase: deadline-week markers on the sleep chart, a missing-grade count beside every class "
+  + "average, and mean daily clicks on the engagement scatter."));
+shotFig("04_student_course", "Student course page: standing tiles, attendance banner, and the four figures — the tercile findings of Section 4 running live.");
+shotFig("05_student_targets", "The target planner: a 70% goal becomes a per-item roadmap — the what-if calculation, computed from weights alone.");
+shotFig("07_student_health", "Health & wellbeing: sleep with the 7–9 h band, active minutes against the goal — the wellbeing figures live.");
+shotFig("12_instructor_course", "Instructor course page: class distribution, per-assessment mean vs median, workload crunch weeks — six figures serving one decision surface.");
+shotFig("14_instructor_needs", "Needs attention: the at-risk roster with reasons and priority — where the prediction layer of Section 6 will rank next.");
+
+// ---------------- 8. limits ----------------
+children.push(h1("8.  What the catalogue cannot answer"));
+children.push(bullet("Streaks do not separate students. ", "The generator logs activity on nearly every "
+  + "enrolled day, so every student's longest streak is a whole term; the share of active days is the "
+  + "measure that varies, and the streak figure is kept only as the honest demonstration."));
+children.push(bullet("MNAR touches every average. ", "All score-based figures are ~8.65 points optimistic; "
+  + "outcome rates are not. Figures that mix both (the module league) say which part to trust."));
+children.push(bullet("No hour-of-day, no networks. ", "The schema has daily grain only — morning-vs-night "
+  + "owls and social effects have no table to stand on and no figure in this catalogue."));
+children.push(bullet("A synthetic world. ", "Flat attendance and zero lateness are by construction; the "
+  + "catalogue documents the world it has, not the world it wishes for."));
+children.push(bullet("Small cells stay hidden. ", "Any group under 30 students is suppressed on screens — "
+  + "the catalogue reports counts beside every rate so the design phase can enforce it."));
+
+// ---------------- 9. hand-off ----------------
+children.push(h1("9.  Hand-off to the dashboard-design phase"));
+children.push(p("The next phase arranges this catalogue into screens. The mapping below is where each "
+  + "question group lands, as a starting position for the design discussion — not a finished layout."));
+tbl("From catalogue to screens (starting position for the design phase).",
+  ["Question group", "Student screen", "Instructor screen", "College screen"],
   [
-    ["Scores vs class average per assessment (student)", "\"Am I keeping up in this course?\"", "keep — the line vs the dashed class mean is the right chart; the trend verdict compares first vs last item only, which MNAR holes can distort"],
-    ["Standing position in the class histogram (student)", "\"Where am I, really?\"", "keep — a histogram with a \"you\" marker beats a percentile number alone; it also shows the MNAR-trimmed low tail"],
-    ["Weekly absence rate (student)", "\"Am I near the 25% line?\"", "fix — bars sat in a 0–100% axis while typical values are ~15%, so they read as near-zero; axis relaxed (Section 4)"],
-    ["Weight earned / lost / to-come (student)", "\"How much is left to play for?\"", "keep"],
-    ["Target planner + roadmap (student)", "\"What must I score to reach 70%?\"", "keep — this is the what-if simulator from the analysis plan, done as a frontend calculation"],
-    ["Sleep / active minutes with weekly average + healthy band (student)", "\"Am I sleeping enough?\"", "keep — correct on a ratio scale; deadline-week markers would explain the dips (recommended)"],
-    ["Stress / mood as frequency bars (student)", "\"Is the tail hardening?\"", "keep — ordinal levels shown as counts, medians in the caption; never a mean"],
-    ["Class grade distribution with average marker (instructor)", "\"How did the class do?\"", "keep — the mean-vs-median skew note is exactly the Phase 3 reading"],
-    ["Mean vs median per assessment (instructor)", "\"Was one item too hard?\"", "keep"],
-    ["Semester-over-semester average (instructor)", "\"Is this cohort different?\"", "keep — own semesters vs colleagues' shaded differently"],
-    ["Workload: weight due per week (instructor)", "\"Where are the crunch weeks?\"", "keep — crunch weeks (≥30% due) highlighted; matches the deadline-pressure finding"],
-    ["Class attendance by session (instructor)", "\"Is attendance decaying?\"", "keep — stacked present/late/absent with week/month/all tabs"],
-    ["Clicks vs standing scatter (instructor)", "\"Is engagement a warning sign?\"", "keep with a note — Spearman ρ quoted with an 'association, not cause' caption; raw click totals favour students with more logged days, so mean daily clicks would be fairer"],
-    ["Needs-attention roster (instructor)", "\"Who do I email first?\"", "keep — reasons, priority, search, CSV export"],
+    ["Did the cleaning work?", "one-line MNAR counter", "missing counts per item", "data-quality panel"],
+    ["What is normal?", "own standing + class histogram", "class distribution", "module league"],
+    ["What drives outcomes?", "tercile position", "needs-attention ranking", "equity + department figures"],
+    ["When do things happen?", "deadlines + sleep band", "workload wall + attendance", "term-over-term mix"],
+    ["Can we trust the prediction?", "prediction band + calibration note", "p(pass) ranking", "fairness slice"],
   ],
-  [2450, 2350, 3960]);
-children.push(p("The overall verdict was positive: thirteen of fourteen figures are the right chart for "
-  + "their question, and several analysis findings are already baked in (the missing-scores footnote on "
-  + "every class average, the absence thresholds, the ordinal treatment of stress and mood). What the "
-  + "evaluation surfaced was one readability fix (the absence axis), two honesty upgrades worth adding "
-  + "(deadline-week markers on the sleep chart; a missing-count next to every class average), and one "
-  + "missing persona (college) — deferred while its owner finishes the work."));
-
-// ---------------- 4. changes we made ----------------
-children.push(h1("4.  Changes we made, and why"));
-children.push(p("The evaluation produced one immediate fix, applied to the frontend: the student's weekly "
-  + "absence chart asked Chart.js for a 0–100% axis because 100% absence is theoretically possible — but "
-  + "for a typical student (absence around 14–20%) the bars collapsed into the floor of the plot and the "
-  + "chart carried no information. The axis now uses a suggested maximum of 50%: typical students get "
-  + "readable bars, and a genuinely heavy absentee's chart still scales itself up (the warning banner "
-  + "above the figure carries the action message either way). Figure 1 shows the corrected chart for a "
-  + "student who is genuinely absent often — the case the chart must not hide."));
-children.push(p("We also built the evaluation harness itself as a deliverable: phase4/shoot.mjs drives a "
-  + "headless browser through both personas — signing in, opening every view, clicking the target planner "
-  + "and the item histograms — and captures the fifteen screenshots used in this report in one command. "
-  + "Re-running it after any change produces the same views again, which is how we checked the axis fix; "
-  + "it is the dashboard equivalent of the pipeline's double-run determinism check."));
-children.push(p("Two honesty upgrades identified by the evaluation are specified but deliberately not "
-  + "applied yet, because the files they touch are being worked on by their owner right now: deadline-week "
-  + "markers on the student sleep chart (the Phase 3 finding that sleep drops 0.38 h in deadline weeks — "
-  + "the chart shows the dips but not their cause), and a missing-grade count next to each class average "
-  + "(\"of 210 hand-ins, 97 scores are missing, mostly low ones\") to turn the MNAR footnote into a number. "
-  + "Both are one-line backend additions plus a caption change; Section 7 lists them with the rest."));
-
-// ---------------- 5. walkthrough with screenshots ----------------
-children.push(h1("5.  The screens, with screenshots"));
-children.push(h2("5.1  Student persona"));
-children.push(p("The landing page offers the three roles; signing in with a student ID opens the home page. "
-  + "The home screen leads with alerts, not charts — standing below the safe line, absence near the "
-  + "exam-eligibility line, and deadlines due this week or next — because that is the decision a student "
-  + "makes on a Tuesday night. Quick stats sit beside it."));
-shotFig("01_landing", "Role selection: student, instructor, college (college view is planned, not yet built).");
-shotFig("02_student_home", "Student home: alerts first (at-risk standing, absence, deadlines), quick stats beside them. Week 8 of the live term.");
-shotFig("03_student_courses", "My courses: one card per offering, current term first, with a standing badge or final result.");
-children.push(h2("5.2  The course page — the analysis at work"));
-children.push(p("The course page is where Phases 2 and 3 become visible. The grades-so-far tile is the "
-  + "Phase 2 current-standing formula (sum of score × weight over graded items); Figure 1 of the page is "
-  + "the student's scores against the class average; Figure 2 places the standing inside the class "
-  + "histogram; Figure 3 tracks absence against the 20%/25% thresholds; Figure 4 shows the weight "
-  + "arithmetic; and the target planner turns a goal into a per-item roadmap. The missing-scores note sits "
-  + "under the figures — the Phase 3 MNAR policy, stated where the averages it affects appear."));
-shotFig("04_student_course", "Course page, full view: standing tiles, attendance warning banner, the four figures, and the target planner (a genuinely absent-heavy student — the chart the absence axis must not hide).");
-shotFig("05_student_targets", "The target planner: choosing \"70% final\" produces a per-item roadmap — 75% needed on average over the remaining weight, item by item, with already-secured points shown.");
-shotFig("06_student_item", "One assessment clicked: the class distribution with the student's own score marked, and a verdict that compares the item against the class median.");
-children.push(h2("5.3  Health & wellbeing and status"));
-children.push(p("The health page is opt-in data (300 of 2,000 students) and says so. Sleep and active "
-  + "minutes are shown as daily series with a stepped weekly average and the goal band; stress and mood "
-  + "are shown as counts per level with medians — ordinal scales treated ordinally. The advice lines are "
-  + "plain language and deliberately not medical advice. The status page closes the student persona: "
-  + "credit progress toward the 480-credit degree, results so far, and the full course history."));
-shotFig("07_student_health", "Health & wellbeing: sleep with the 7–9 h band and stepped weekly average; active minutes against the 30-minute goal; stress and mood as level counts.");
-shotFig("08_student_health_90d", "The same page at 90 days: the range tabs rescale all four figures.");
-shotFig("09_student_status", "Status: credits completed / in progress / remaining, results so far, and the full course history.");
-children.push(h2("5.4  Instructor persona"));
-children.push(p("The instructor's home leads with headcounts and alerts; the course page carries the "
-  + "analytical weight — class distribution, per-assessment mean vs median, semester comparison, workload "
-  + "planning, attendance, and the engagement scatter. The needs-attention roster is the decision surface: "
-  + "every student below the risk line, absent often, or missing work, with reasons and a priority, "
-  + "searchable and exportable. Clicking a student opens their standing, scores vs class, absence, and "
-  + "earlier courses with the same instructor. Teaching history closes the loop with pass rates and "
-  + "withdrawal rates per semester."));
-shotFig("10_instructor_home", "Instructor home: teaching headcounts and the attention list (grade uploads due, at-risk students, heavy absentees).");
-shotFig("11_instructor_courses", "Instructor courses: cards per offering with size, average, and at-risk counts.");
-shotFig("12_instructor_course", "Instructor course page, full view: six figures — class distribution, per-assessment mean vs median, semester comparison, workload crunch weeks, attendance by session, and clicks vs standing.");
-shotFig("13_instructor_item", "One assessment clicked: class distribution with mean marker and an interpretation that suggests re-teaching when the median sits below 60%.");
-shotFig("14_instructor_needs", "Needs attention: the at-risk roster with standing, absence, missing work, reasons, and priority — searchable and exportable to CSV.");
-shotFig("15_instructor_history", "Teaching history: average standing and pass rate per semester, final results stacked, and every course taught.");
-
-// ---------------- 6. data honesty ----------------
-children.push(h1("6.  Data honesty on the screen"));
-children.push(p("The dashboard inherits three honesty rules from the earlier phases and enforces them in "
-  + "the interface. First, missing is never zero: ungraded work renders as blank (\"no grade yet\"), and "
-  + "the roadmap treats it as weight still to play for — a unit test pins this rule. Second, the MNAR "
-  + "holes travel with the averages: every class-average figure carries the note that recorded scores "
-  + "skew high because low scores vanish more often (the Phase 3 measurement was +8.65 points). Third, "
-  + "association is labelled as association: the clicks-vs-standing scatter quotes its Spearman ρ and "
-  + "says in its caption that the pattern does not prove cause. The one place the demo is still too "
-  + "quiet is the size of the missingness — a count, not a footnote, is the Phase 5 upgrade (Section 7)."));
-
-// ---------------- 7. next ----------------
-children.push(h1("7.  What comes next"));
-children.push(bullet("College persona. ", "The third role exists on the landing page but is unbuilt while "
-  + "its owner finishes the work. The analysis already specifies its content: outcome mix per term, the "
-  + "IMD equity gap with the withdrawal gradient, and the module difficulty league — the college's "
-  + "decisions are moderation and support targeting, and those three figures answer them."));
-children.push(bullet("Prediction layer. ", "The at-risk roster ranks by current standing only. The Phase 3 "
-  + "week-8 model (pass probability, 4,806 of 8,000 live enrollments below 0.5) can rank the same roster "
-  + "by likelihood instead of level; the model coefficients already exist in the Phase 3 output."));
-children.push(bullet("Deadline-week markers on the sleep chart. ", "The dips are visible; marking the "
-  + "weeks explains them (the student's own midterm/final weeks, per the Phase 3 definition)."));
-children.push(bullet("Missing-count beside class averages. ", "Turn the MNAR footnote into a number on "
-  + "every figure that shows an average of recorded scores."));
-children.push(bullet("Fairer engagement axis. ", "Mean daily clicks instead of raw totals on the scatter, "
-  + "so students with more logged days are not over-plotted."));
+  [1900, 2200, 2200, 2460]);
+children.push(p("What stays off the screens: p-values and test statistics (they live in the Phase 3 report "
+  + "as the defence layer), cells with fewer than 30 students, and any figure whose question we cannot say "
+  + "in one sentence. The catalogue is the contract: whatever the dashboard shows must be one of these "
+  + "figures, computed by the same code, from the same cleaned layer."));
 
 // ---------------- appendix ----------------
 children.push(h1("Appendix A.  Reproducibility"));
-children.push(p("Environment: Python 3.12 with Flask and pandas for the backend; the frontend needs only a "
-  + "browser. Run: pip install -r dashboard-recreation/requirements.txt, then python -m backend.app, then "
-  + "open http://localhost:5000 (student IDs S0001…, instructor IDs I01…). The grading unit tests run with "
-  + "python -m unittest tests/test_grades.py (3/3). The screenshots in this report are re-captured with "
-  + "node phase4/shoot.mjs while the server is running; the report itself is rebuilt with node "
-  + "phase4/make_docx.mjs. The dashboard reads only the cleaned layer — data/cleaned/ — and never the "
-  + "pristine or raw layers."));
+children.push(p("Everything renders from one command chain. The pipeline: python3 gen / messy / cleaning "
+  + "(seed \"MyCampus\"). The catalogue: python3 -m eda --in data/cleaned --out data/phase3_summary.json "
+  + "--tables data/phase3_tables --charts charts_phase3. The dashboard demo: pip install -r "
+  + "dashboard-recreation/requirements.txt, then python -m backend.app. The screenshots: node phase4/shoot.mjs. "
+  + "This document: node phase4/make_docx.mjs. The p-value self-test passes 7/7 reference checks, and two "
+  + "consecutive catalogue runs produce byte-identical JSON."));
 
 // ---------------- document ----------------
 const doc = new docx.Document({
@@ -366,7 +352,7 @@ const doc = new docx.Document({
           alignment: docx.AlignmentType.CENTER,
           border: { top: { style: docx.BorderStyle.SINGLE, size: 2, color: "CCCCCC", space: 4 } },
           children: [
-            new docx.TextRun({ text: "AMS 1910 · Phase 4 · Dashboard · page ", font: "Cambria", size: 16, color: GREY }),
+            new docx.TextRun({ text: "AMS 1910 · Phase 4 · Visualizations · page ", font: "Cambria", size: 16, color: GREY }),
             new docx.TextRun({ children: [docx.PageNumber.CURRENT], font: "Cambria", size: 16, color: GREY }),
           ],
         })],

@@ -6,6 +6,8 @@ from .charts import GREEN, GREY, ORANGE, PURPLE, RED, BLUE
 def render_phase3(S, save, _style):
     B = S.get("B", {})
     U, T, Se = S.get("U", {}), S.get("T", {}), S.get("S", {})
+    C = S.get("C", {})
+    import matplotlib.pyplot as plt
 
 
     # ---- U1 prior GPA histogram + IMD frequency ---------------------------------
@@ -161,4 +163,113 @@ def render_phase3(S, save, _style):
                "pass-any %", sum(x["n"] for x in rows))
         save(fig, "S3_pass_by_credit.png")
 
-    return "PNG charts written to %s" % charts_dir
+    # ---- T4 drop-week histogram --------------------------------------------------------------------------
+    if T.get("T4"):
+        rows = T["T4"]["by_week"]
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.bar([x["week"] for x in rows], [x["withdrawn"] for x in rows],
+               color=PURPLE)
+        ax.set_xticks(range(1, 13))
+        pk = T["T4"].get("peak_week")
+        if pk:
+            ax.annotate("peak: week %d" % pk,
+                        xy=(pk, max(x["withdrawn"] for x in rows)),
+                        xytext=(pk + 0.8, max(x["withdrawn"] for x in rows)),
+                        fontsize=8, color=PURPLE)
+        _style(ax, "When do students quit? Withdrawals by term week",
+               "term week", "withdrawn", T["T4"]["total_withdrawn"])
+        save(fig, "T4_drop_week.png")
+
+    # ---- T5 weekday rhythms (two panels) -------------------------------------------------------------------
+    if T.get("T5"):
+        a = T["T5"]["attendance_by_weekday"]
+        c = T["T5"]["clicks_by_weekday"]
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.8))
+        if a:
+            ax1.bar([x["weekday"] for x in a], [x["rate_pct"] or 0 for x in a],
+                    color=BLUE)
+            _style(ax1, "Attendance by weekday", "", "present+late %",
+                   sum(x["n_sessions"] for x in a))
+        if c:
+            ax2.bar([x["weekday"] for x in c], [x["mean_clicks"] or 0 for x in c],
+                    color=GREEN)
+            _style(ax2, "Platform clicks by weekday", "", "mean clicks / student-day",
+                   sum(x["n_days"] for x in c))
+        fig.tight_layout()
+        save(fig, "T5_weekday_rhythms.png")
+
+    # ---- U9 engagement texture: streaks (degenerate, shown honestly) + active-day share
+    if U.get("U9"):
+        d = U["U9"]
+        bins = d["longest_streak_hist"]
+        share = d.get("active_day_share_bins")
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.8))
+        if bins:
+            ax1.bar([x["band"] for x in bins], [x["count"] for x in bins], color=BLUE)
+            _style(ax1, "Longest streak per student (degenerate here)", "consecutive active days",
+                   "students", d["n_students"])
+        if share:
+            centers = [str(int(x["bin_lo"])) + "-" + str(int(x["bin_hi"])) for x in share]
+            ax2.bar(centers, [x["count"] for x in share], color=GREEN)
+            ds = d["active_day_share"]
+            _style(ax2, "Share of logged days that were active", "active-day %",
+                   "students", d["n_students"])
+            ax2.text(0.98, 0.95, "median %s%% | min %s%%" % (ds["median"], ds["min"]),
+                     transform=ax2.transAxes, ha="right", va="top", fontsize=8, color=GREY)
+        fig.tight_layout()
+        save(fig, "U9_streaks.png")
+
+    # ---- E4 deadline overload (two panels) ---------------------------------------------------------------------
+    if S.get("E", {}).get("E4"):
+        E4 = S["E"]["E4"]
+        sl = E4["sleep_by_deadline_count"]
+        sc = E4["score_by_deadline_count"]
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.8))
+        if sl:
+            ax1.bar([x["deadline_count"] for x in sl],
+                    [x["mean_sleep"] or 0 for x in sl],
+                    color=[GREEN, ORANGE, RED][:len(sl)])
+            _style(ax1, "Sleep by deadline count", "big deadlines that week",
+                   "mean sleep (h)")
+        if sc:
+            ax2.bar([x["deadline_count"] for x in sc],
+                    [x["mean_score"] or 0 for x in sc],
+                    color=[GREEN, ORANGE, RED][:len(sc)])
+            _style(ax2, "Graded scores by deadline count", "big deadlines that week",
+                   "mean score (%)")
+        fig.tight_layout()
+        save(fig, "E4_deadline_overload.png")
+
+    # ---- C5 calibration ------------------------------------------------------------------------------------------
+    if C.get("C5", {}).get("calibration") and C["C5"]["calibration"].get("bins"):
+        bins = C["C5"]["calibration"]["bins"]
+        fig, ax = plt.subplots(figsize=(6.4, 4.6))
+        xs = [x["predicted"] for x in bins]
+        ys = [x["observed"] for x in bins]
+        lim = max(100, max(xs + ys) * 1.05)
+        ax.plot([0, lim], [0, lim], "--", color=GREY, lw=1,
+                label="perfect calibration")
+        sizes = [max(24, 900 * x["n"] / sum(b["n"] for b in bins)) for x in bins]
+        ax.scatter(xs, ys, s=sizes, color=BLUE, alpha=0.85, label="decile bins")
+        ax.set_xlim(0, lim)
+        ax.set_ylim(0, lim)
+        _style(ax, "Calibration: does a predicted mark come in as predicted?",
+               "predicted mean mark (decile)", "observed mean mark",
+               sum(x["n"] for x in bins))
+        ax.legend(fontsize=8, frameon=False, loc="upper left")
+        save(fig, "C5_calibration.png")
+
+    # ---- C5 fairness ---------------------------------------------------------------------------------------------
+    if C.get("C5", {}).get("fairness"):
+        rows = C["C5"]["fairness"]["per_band_group"]
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.8))
+        ax1.bar([x["band_group"] for x in rows], [x["mae"] for x in rows], color=BLUE)
+        _style(ax1, "Model error by IMD group", "IMD band group", "MAE (marks)")
+        ax2.bar([x["band_group"] for x in rows],
+                [x["coverage"] * 100 for x in rows], color=GREEN)
+        ax2.set_ylim(0, 105)
+        _style(ax2, "Band coverage by IMD group", "IMD band group", "coverage %")
+        fig.tight_layout()
+        save(fig, "C5_fairness.png")
+
+    return "PNG charts written (phase 3 sections)"

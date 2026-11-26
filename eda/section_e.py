@@ -3,7 +3,7 @@
 from .stats import r, pearson
 
 
-def section_E(db):
+def section_E(db, v):
     E = {}
     # ---- E1 weekly mean sleep with per-student deadline windows -------------
     # A (student, term, week) is a DEADLINE week for that student when one of
@@ -115,5 +115,68 @@ def section_E(db):
         "median_mood_other_weeks": r(ol3[1], 2),
         "definition": ("deadline weeks are per student (their enrollments' "
                        "midterm/final weeks), as in E1"),
+    }
+
+    # ---- E4 deadline overload: weeks with 0 / 1 / 2+ big deadlines -----------
+    # A week is counted per student-term; sleep comes from the diary, scores
+    # from the items due that week for that student's own enrollments.  The
+    # deadline count uses DISTINCT assessments so a week with a midterm in one
+    # course and a final in another counts as 2.
+    sleep_rows = db.execute("""
+        WITH dc AS (
+            SELECT b.student_id, b.term_id, a.week_due AS w,
+                   COUNT(DISTINCT a.assessment_id) AS n
+            FROM en_base b
+            JOIN {asx} a ON a.offering_id = b.offering_id
+            WHERE a.assessment_type IN ('midterm', 'final_exam')
+            GROUP BY 1, 2, 3)
+        SELECT COALESCE(d.n, 0) AS ndl, AVG(ww.sleep_hours), COUNT(*)
+        FROM wb_week ww
+        LEFT JOIN dc d
+          ON d.student_id = ww.student_id AND d.term_id = ww.term_id AND d.w = ww.w
+        WHERE ww.sleep_hours IS NOT NULL
+        GROUP BY 1 ORDER BY 1
+    """.format(asx=v("assessments"))).fetchall()
+    score_rows = db.execute("""
+        WITH dc AS (
+            SELECT b.student_id, b.term_id, a.week_due AS w,
+                   COUNT(DISTINCT a.assessment_id) AS n
+            FROM en_base b
+            JOIN {asx} a ON a.offering_id = b.offering_id
+            WHERE a.assessment_type IN ('midterm', 'final_exam')
+            GROUP BY 1, 2, 3)
+        SELECT COALESCE(d.n, 0) AS ndl, AVG(i.score), COUNT(i.score)
+        FROM items i
+        JOIN en_base b USING(enrollment_id)
+        LEFT JOIN dc d
+          ON d.student_id = b.student_id AND d.term_id = b.term_id AND d.w = i.week_due
+        WHERE i.score IS NOT NULL
+        GROUP BY 1 ORDER BY 1
+    """.format(asx=v("assessments"))).fetchall()
+    def collapse(rows, val_i):
+        out = {}
+        for ndl, *vals in rows:
+            k = "0" if ndl == 0 else ("1" if ndl == 1 else "2+")
+            out.setdefault(k, []).append(vals[val_i - 1])
+        return out
+    sl = collapse(sleep_rows, 1)
+    sc = collapse(score_rows, 1)
+    E["E4"] = {
+        "definition": ("weeks grouped by how many of the student's OWN "
+                       "offerings had a midterm or final due that week (0 / 1 "
+                       "/ 2+): mean diary sleep and mean graded score in each "
+                       "group; completed and live terms both included for "
+                       "sleep, scores use graded items"),
+        "sleep_by_deadline_count": [
+            {"deadline_count": k, "mean_sleep": r(sl[k][0], 2) if sl[k] else None,
+             "n_weeks": int(sl[k][1]) if len(sl[k]) > 1 else None}
+            for k in ("0", "1", "2+") if k in sl],
+        "score_by_deadline_count": [
+            {"deadline_count": k, "mean_score": r(sc[k][0], 2) if sc[k] else None,
+             "n_scores": int(sc[k][1]) if len(sc[k]) > 1 else None}
+            for k in ("0", "1", "2+") if k in sc],
+        "note": ("score averages carry the MNAR upward bias (+8.65 points), "
+                 "and equally in every group — the comparison between groups "
+                 "is what matters, not the level"),
     }
     return E

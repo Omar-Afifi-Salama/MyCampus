@@ -253,6 +253,71 @@ def section_U(db, v, truth_dir=None):
         "device": describe_nominal([(x[4], 1) for x in wb]),
     }
 
+    # ---- U9 engagement streaks ----------------------------------------------
+    # active day = (student, date) with clicks > 0 on ANY offering; a streak is
+    # a run of consecutive active days.  Longest run per student, all terms.
+    act = db.execute("""
+        SELECT student_id, date FROM {a}
+        WHERE try_cast(clicks AS BIGINT) > 0
+        GROUP BY 1, 2 ORDER BY 1, 2
+    """.format(a=v("activity"))).fetchall()
+    days = {sid: (lg, ac) for sid, lg, ac in db.execute("""
+        SELECT student_id, COUNT(*) AS logged,
+               SUM(CASE WHEN try_cast(clicks AS BIGINT) > 0 THEN 1 ELSE 0 END) AS ac
+        FROM (SELECT student_id, date, SUM(try_cast(clicks AS BIGINT)) AS clicks
+              FROM {a} GROUP BY 1, 2)
+        GROUP BY 1 ORDER BY 1
+    """.format(a=v("activity"))).fetchall()}
+    runs = {}
+    cur_s, cur_len, prev = None, 0, None
+    from datetime import date as _date
+    longest = {}
+    for sid, d in act:
+        y, m, dd = (int(x) for x in str(d).split("-"))
+        d = _date(y, m, dd)
+        if sid != cur_s:
+            cur_s, cur_len, prev = sid, 1, d
+            longest[cur_s] = 1
+        else:
+            cur_len = cur_len + 1 if (d - prev).days == 1 else 1
+            prev = d
+            longest[cur_s] = max(longest.get(cur_s, 0), cur_len)
+    vals = sorted(longest.values())
+    n_s = len(vals)
+    band = lambda lo, hi: sum(1 for x in vals if lo <= x <= hi)
+    days = {sid: (lg, ac) for sid, lg, ac in db.execute("""
+        SELECT student_id, COUNT(*) AS logged,
+               SUM(CASE WHEN try_cast(clicks AS BIGINT) > 0 THEN 1 ELSE 0 END) AS ac
+        FROM (SELECT student_id, date, SUM(try_cast(clicks AS BIGINT)) AS clicks
+              FROM {a} GROUP BY 1, 2)
+        GROUP BY 1 ORDER BY 1
+    """.format(a=v("activity"))).fetchall()}
+    rates = sorted(ac / lg for sid, (lg, ac) in days.items() if lg)
+    U["U9"] = {
+        "definition": ("engagement streaks: for each student, the longest run "
+                       "of consecutive days with any platform activity, across "
+                       "all terms, plus the share of logged days that were "
+                       "active — in this world the streak measure turns out "
+                       "degenerate (see note)"),
+        "n_students": n_s,
+        "median_longest_streak": (vals[n_s // 2] if n_s else None),
+        "p90_longest_streak": (vals[int(0.9 * (n_s - 1))] if n_s else None),
+        "max_streak": (vals[-1] if vals else None),
+        "share_streak_7plus_pct": (r(100.0 * sum(1 for x in vals if x >= 7)
+                                     / n_s, 2) if n_s else None),
+        "longest_streak_hist": [
+            {"band": b, "count": band(lo, hi)}
+            for b, lo, hi in (("1-2", 1, 2), ("3-4", 3, 4), ("5-6", 5, 6),
+                              ("7-9", 7, 9), ("10-14", 10, 14), ("15+", 15, 9999))],
+        "active_day_share": describe_ratio([100.0 * x for x in rates]),
+        "active_day_share_bins": hist_bins([100.0 * x for x in rates]),
+        "note": ("the streak histogram is degenerate by construction: the "
+                 "generator logs activity on nearly every enrolled day, so "
+                 "almost every student's longest streak equals a whole term "
+                 "and cannot separate students — the active-day share is the "
+                 "measure that does vary, and the dashboard should use that"),
+    }
+
     # ---- U7 assessments -----------------------------------------------------
     at = db.execute("SELECT assessment_type, COUNT(*) FROM {a} GROUP BY 1 "
                     "ORDER BY 2 DESC, 1".format(a=v("assessments"))).fetchall()

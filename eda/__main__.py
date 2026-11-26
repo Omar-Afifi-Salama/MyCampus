@@ -76,7 +76,7 @@ def main(argv=None):
     C5 = section_C5(ctx, cur_week)
     C = {**C14, "C5": C5}
     D = section_D(db)
-    E = section_E(db)
+    E = section_E(db, v)
     U = section_U(db, v, truth_dir=truth_dir)
     T = section_T(db, v)
     S = section_S(db, v)
