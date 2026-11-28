@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, useDataMany, Fig, Tiles, Tile, Logo, NAVY, BLUE, ORG, GREY, LIGHT } from "./ui";
+import { useData, useDataMany, Fig, Tiles, Tile, Logo, pic, NAVY, BLUE, ORG, GREY, LIGHT } from "./ui";
 import type { Offering, InstructorData } from "./types";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
@@ -72,6 +72,7 @@ export function ICourses() {
       {L.map((c) => (
         <button key={c.offering_id} className="card course"
           onClick={() => (window.location.hash = `#/i/${iid}/course/${c.offering_id}`)}>
+          {pic(c.offering_id)}
           <div className="tx"><b>{c.title}</b><br /><small>{c.module_code} · {c.term_name}</small></div>
         </button>))}
     </div>

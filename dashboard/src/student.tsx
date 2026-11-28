@@ -69,6 +69,7 @@ export function Courses() {
       {L.map((c) => (
         <button key={c.offering_id} className="card course"
           onClick={() => (window.location.hash = `#/s/${sid}/course/${c.offering_id}`)}>
+          {pic(c.offering_id)}
           <div className="tx"><b>{c.title}</b><br />
             <small>{c.code} · {c.term_name}</small><br />
             {c.standing != null

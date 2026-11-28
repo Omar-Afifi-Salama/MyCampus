@@ -1,0 +1,628 @@
+{
+  "actions": [
+    {
+      "n": 12,
+      "stage": "S0",
+      "stage_name": "load",
+      "what": "registered raw synchronous ALL-VARCHAR views",
+      "why": "empty cells stay as '' thanks to the sentinel, so S2 can count them"
+    },
+    {
+      "n": 60,
+      "stage": "S1",
+      "stage_name": "label chaos (block 1)",
+      "what": "gender variants re-coded (cells whose spelling changed)",
+      "why": "canonical = most frequent variant; inferred mapping: {\"F\": \"Female\", \"Female\": \"Female\", \"M\": \"Male\", \"Male\": \"Male\", \"female\": \"Female\", \"male\": \"Male\"}"
+    },
+    {
+      "n": 60,
+      "stage": "S1",
+      "stage_name": "label chaos (block 1)",
+      "what": "region variants re-coded (cells whose spelling changed)",
+      "why": "canonical = most frequent variant; inferred mapping: {\"LONDON\": \"London\", \"London\": \"London\", \"MIDLANDS\": \"Midlands\", \"Midlands\": \"Midlands\", \"NORTH\": \"North\", \"NORTH WEST\": \"North West\", \"North\": \"North\", \"North West\": \"North West\", \"North-West\": \"North West\", \"SCOTLAND\": \"Scotland\", \"SOUTH EAST\": \"South East\", \"SOUTH WEST\": \"South West\", \"Scotland\": \"Scotland\", \"South East\": \"South East\", \"South West\": \"South West\", \"South-East\": \"South East\", \"South-West\": \"South West\", \"YORKSHIRE\": \"Yorkshire\", \"Yorkshire\": \"Yorkshire\", \"london\": \"London\", \"north\": \"North\", \"scotland\": \"Scotland\", \"south east\": \"South East\", \"south west\": \"South West\", \"yorkshire\": \"Yorkshire\"}"
+    },
+    {
+      "n": 0,
+      "stage": "S1",
+      "stage_name": "label chaos (block 1)",
+      "what": "garbage-token label cells nulled",
+      "why": "'', 'n/a', '-', 'NULL' in label columns are not spellings, they are missing"
+    },
+    {
+      "n": 2,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (students)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 554,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "structural empty cells kept NULL (students)",
+      "why": "honest NULLs the business itself carries (results not yet out, opt-outs) \u2014 NOT counted as cleaning work"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (instructors)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 1,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (modules)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (terms)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (course_offerings)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (enrollments)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 47199,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "structural empty cells kept NULL (enrollments)",
+      "why": "honest NULLs the business itself carries (results not yet out, opt-outs) \u2014 NOT counted as cleaning work"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (lectures)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (attendance)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (assessments)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (submissions)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 160659,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "structural empty cells kept NULL (submissions)",
+      "why": "honest NULLs the business itself carries (results not yet out, opt-outs) \u2014 NOT counted as cleaning work"
+    },
+    {
+      "n": 7057,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (activity)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 2308,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "structural empty cells kept NULL (activity)",
+      "why": "honest NULLs the business itself carries (results not yet out, opt-outs) \u2014 NOT counted as cleaning work"
+    },
+    {
+      "n": 0,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "garbage TOKENS nulled (wellbeing)",
+      "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
+    },
+    {
+      "n": 20771,
+      "stage": "S2",
+      "stage_name": "garbage cells (block 3)",
+      "what": "structural empty cells kept NULL (wellbeing)",
+      "why": "honest NULLs the business itself carries (results not yet out, opt-outs) \u2014 NOT counted as cleaning work"
+    },
+    {
+      "n": 61,
+      "stage": "S3",
+      "stage_name": "EU dates (block 4)",
+      "what": "EU-format dates found in lectures.date",
+      "why": "day>12 evidence in subset: 29 \u2014 the format is certainly DD/MM/YYYY for this column"
+    },
+    {
+      "n": 61,
+      "stage": "S3",
+      "stage_name": "EU dates (block 4)",
+      "what": "EU dates rewritten to ISO"
+    },
+    {
+      "n": 29,
+      "stage": "S3",
+      "stage_name": "EU dates (block 4)",
+      "what": "EU-format evidence rows (day>12 before rewrite) seen",
+      "why": "DETECTION rule: a DD field that can only be a day proves the format; the WHOLE column subset is then rewritten"
+    },
+    {
+      "n": 6680,
+      "stage": "S3",
+      "stage_name": "EU dates (block 4)",
+      "what": "EU-format dates found in submissions.submitted_on",
+      "why": "day>12 evidence in subset: 4168 \u2014 the format is certainly DD/MM/YYYY for this column"
+    },
+    {
+      "n": 6680,
+      "stage": "S3",
+      "stage_name": "EU dates (block 4)",
+      "what": "EU dates rewritten to ISO"
+    },
+    {
+      "n": 4168,
+      "stage": "S3",
+      "stage_name": "EU dates (block 4)",
+      "what": "EU-format evidence rows (day>12 before rewrite) seen",
+      "why": "DETECTION rule: a DD field that can only be a day proves the format; the WHOLE column subset is then rewritten"
+    },
+    {
+      "n": 13,
+      "stage": "S4",
+      "stage_name": "range/validity (block 2+9 point)",
+      "what": "prior_gpa > 4 nulled (flagged for imputing)",
+      "why": "GPA ceiling is 4.0; anything above is impossible"
+    },
+    {
+      "n": 579,
+      "stage": "S4",
+      "stage_name": "range/validity (block 2+9 point)",
+      "what": "stress_level outside 1..5 nulled",
+      "why": "validated Likert range; values 0/7 are impossible"
+    },
+    {
+      "n": 0,
+      "stage": "S4",
+      "stage_name": "range/validity (block 2+9 point)",
+      "what": "mood outside 1..5 nulled",
+      "why": "same validating logic"
+    },
+    {
+      "n": 23,
+      "stage": "S4",
+      "stage_name": "range/validity (block 2+9 point)",
+      "what": "score > 100 nulled (impossible, kept 0-stayers as REAL)",
+      "why": "999 is a defect marker not a grade; 0 is a real tail value and is retained for the MNAR story"
+    },
+    {
+      "n": 0,
+      "stage": "S4",
+      "stage_name": "range/validity (block 2+9 point)",
+      "what": "score < 0 nulled",
+      "why": "negative grade impossible"
+    },
+    {
+      "n": 29,
+      "stage": "S4",
+      "stage_name": "range/validity (block 2+9 point)",
+      "what": "score = 0 KEPT (possible-but-tail, not a defect)",
+      "why": "decided by context: unlimited failure is possible, 999 is not"
+    },
+    {
+      "n": 4,
+      "stage": "S4b",
+      "stage_name": "weights repair (block 11)",
+      "what": "weights rescaled to 100 (n offerings)",
+      "why": "\u03a3weight_pct was 92, 92, 92, 92 \u2014 each vector rescaled \u00d7100/\u03a3 with largest-remainder rounding to the original integer precision (32 items rewritten); no ground truth assumed: the repair is symmetrical across items"
+    },
+    {
+      "n": 40,
+      "stage": "S4c",
+      "stage_name": "backdated submissions (block 12)",
+      "what": "backdated submissions dropped (submitted before the assessment's due date)",
+      "why": "due date = term start + 7*(week_due-1) + 4 days (Friday of week_due, the generator's convention); a hand-in dated 10 days before its own due WEEK is impossible, so the row is dropped rather than repaired into fiction"
+    },
+    {
+      "n": 0,
+      "stage": "S5",
+      "stage_name": "duplicates (block 5)",
+      "what": "duplicate PERSONS merged to lowest student_id",
+      "why": "same first+last+program+cohort is one human in the registry"
+    },
+    {
+      "n": 12398,
+      "stage": "S5",
+      "stage_name": "duplicates (block 5)",
+      "what": "activity exact grain dupes removed (same offering+student+date; kept the row with lowest activity_id)",
+      "why": "the grain is one row per student\u00d7offering\u00d7DAY; the lowest-id rule is fully deterministic"
+    },
+    {
+      "n": 4740,
+      "stage": "S5",
+      "stage_name": "duplicates (block 5)",
+      "what": "unattributable rows DROPPED (grain key has a missing part, e.g. garbage date)",
+      "why": "dedupe would merge DIFFERENT days on a NULL grain, and the row cannot be placed on the timeline at all \u2014 dropped, not kept, so no ghost rows reach the cleaned output"
+    },
+    {
+      "n": 999,
+      "stage": "S5",
+      "stage_name": "duplicates (block 5)",
+      "what": "submissions duplicate rows dropped (conflict rule below)",
+      "why": "exactly-duplicated rows (same assessment+student+date+score, kept lowest submission_id): 0; conflicting pairs resolved by the stated rule (scores \u22645 apart \u2192 ONE row with the MEAN; otherwise the more complete / later submission wins): 999"
+    },
+    {
+      "n": 25,
+      "stage": "S6",
+      "stage_name": "orphan FKs (block 10)",
+      "what": "attendance rows with orphan lecture_id dropped",
+      "why": "a door-swipe at a session that never existed is not data"
+    },
+    {
+      "n": 15,
+      "stage": "S6",
+      "stage_name": "orphan FKs (block 10)",
+      "what": "submissions rows with orphan assessment_id dropped",
+      "why": "a hand-in for an assessment that does not exist is not data"
+    },
+    {
+      "n": 922,
+      "stage": "S7",
+      "stage_name": "unit chaos (block 7)",
+      "what": "sleep recorded in MINUTES converted (\u00f760, rounded 2)",
+      "why": "sleep >24h is impossible in hours and matches a minutes-scale entry"
+    },
+    {
+      "n": 0,
+      "stage": "S7",
+      "stage_name": "unit chaos (block 7)",
+      "what": "still-plausible? sleep >16h nulled even after unit fix",
+      "why": "a 999-grade datum at sleep level: 16h+ is a defect, not a nap"
+    },
+    {
+      "n": 392,
+      "stage": "S8",
+      "stage_name": "systematic error (block 6)",
+      "what": "matched day set size (dates reporting BOTH devices)",
+      "why": "same calendar day \u21d2 same weekday and same opt-in cohort"
+    },
+    {
+      "n": 0.7029,
+      "stage": "S8",
+      "stage_name": "systematic error (block 6)",
+      "what": "estimated device-A sleep offset (hours)",
+      "why": "mean(A on matched days) \u2212 mean(B on matched days); no ground truth needed"
+    },
+    {
+      "n": 72246,
+      "stage": "S8",
+      "stage_name": "systematic error (block 6)",
+      "what": "offset SUBTRACTED from device-A sleep rows",
+      "why": "estimated 0.7029 applied; every device-A row now compares fairly against device-B rows"
+    },
+    {
+      "n": 160179,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "MNAR: submissions.score NULLs left NULL (imputed NOTHING)",
+      "why": "low scores under-represented; the selection effect and its sensitivity are quantified in the report, not hidden behind synthetic numbers"
+    },
+    {
+      "n": 553,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "imd_band imputed with mode within the same region",
+      "why": "MAR (missingness follows commute/device); the honest fallback: 0 rows kept NULL because their region had no imputable mode (reported, not hidden)"
+    },
+    {
+      "n": 1757,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "wellbeing sleep_hours imputed (temporal median \u00b15d of same student; fallback student median)",
+      "why": "mostly MCAR; the window is of-week-agnostic on purpose"
+    },
+    {
+      "n": 2376,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "wellbeing stress_level imputed (same temporal median idea)"
+    },
+    {
+      "n": 1738,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "wellbeing mood imputed (same temporal median idea)"
+    },
+    {
+      "n": 15479,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "wellbeing active_minutes imputed for DEVICE-B gaps only (student median)",
+      "why": "device-A gaps are a different story (kept visible, not imputed)"
+    },
+    {
+      "n": 4611,
+      "stage": "S9",
+      "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
+      "what": "activity clicks garbage cells imputed (student-week median; fallback student median)",
+      "why": "neutral central value; no fancy model is justified for one corrupted counter cell"
+    },
+    {
+      "n": 16,
+      "stage": "S10",
+      "stage_name": "outliers point/collective/contextual (block 9)",
+      "what": "bot burst rows removed (collective outlier)",
+      "why": "trigger: clicks \u2265 20\u00d7 trailing-7-day median AND \u22652000 absolute, CONFIRMATION: \u22652 such days within 6 calendar days of each other \u2014 a burst, not a nap-day (proximity form survives week boundaries)"
+    },
+    {
+      "n": 1,
+      "stage": "S10",
+      "stage_name": "outliers point/collective/contextual (block 9)",
+      "what": "contextual anomaly: offerings whose reading-week median \u2265 4\u00d7 the system-wide reading-week median (cross-offering rule)",
+      "why": "SUSPECT marked in report; rows deliberately NOT deleted (silence is worse than a flag)"
+    },
+    {
+      "n": 4409997,
+      "stage": "S10",
+      "stage_name": "outliers point/collective/contextual (block 9)",
+      "what": "cleaned CSVs written",
+      "why": "12 files, exact frozen headers, empty cell = NULL"
+    }
+  ],
+  "counts_per_table_in_vs_out": {
+    "activity": {
+      "in": 3119512,
+      "out": 3102358
+    },
+    "assessments": {
+      "in": 1800,
+      "out": 1800
+    },
+    "attendance": {
+      "in": 809032,
+      "out": 809007
+    },
+    "course_offerings": {
+      "in": 200,
+      "out": 200
+    },
+    "enrollments": {
+      "in": 40000,
+      "out": 40000
+    },
+    "instructors": {
+      "in": 80,
+      "out": 80
+    },
+    "lectures": {
+      "in": 4080,
+      "out": 4080
+    },
+    "modules": {
+      "in": 40,
+      "out": 40
+    },
+    "students": {
+      "in": 2000,
+      "out": 2000
+    },
+    "submissions": {
+      "in": 333881,
+      "out": 332827
+    },
+    "terms": {
+      "in": 5,
+      "out": 5
+    },
+    "wellbeing": {
+      "in": 117600,
+      "out": 117600
+    }
+  },
+  "invariants": {
+    "all_ok": true,
+    "fk_valid": {
+      "activity.offering_id\u2192course_offerings.offering_id": 0,
+      "activity.student_id\u2192students.student_id": 0,
+      "assessments.offering_id\u2192course_offerings.offering_id": 0,
+      "attendance.lecture_id\u2192lectures.lecture_id": 0,
+      "attendance.student_id\u2192students.student_id": 0,
+      "course_offerings.instructor_id\u2192instructors.instructor_id": 0,
+      "course_offerings.module_code\u2192modules.module_code": 0,
+      "course_offerings.term_id\u2192terms.term_id": 0,
+      "enrollments.offering_id\u2192course_offerings.offering_id": 0,
+      "enrollments.student_id\u2192students.student_id": 0,
+      "lectures.offering_id\u2192course_offerings.offering_id": 0,
+      "submissions.assessment_id\u2192assessments.assessment_id": 0,
+      "submissions.student_id\u2192students.student_id": 0,
+      "wellbeing.student_id\u2192students.student_id": 0
+    },
+    "headers_frozen_exact": true,
+    "inputs_md5_unchanged": true,
+    "pk_unique": {
+      "activity": 1,
+      "assessments": 1,
+      "attendance": 1,
+      "course_offerings": 1,
+      "enrollments": 1,
+      "instructors": 1,
+      "lectures": 1,
+      "modules": 1,
+      "students": 1,
+      "submissions": 1,
+      "terms": 1,
+      "wellbeing": 1
+    }
+  },
+  "recovery": {
+    "backdated": {
+      "match": true,
+      "n_dropped": 40,
+      "n_planted": 40,
+      "reconciliation": "a planted backdate can in principle ALSO be removed by a later stage (dupe/orphan); the match flag counts it as recovered only if the row is gone from the cleaned output",
+      "rule": "submitted_on < due date (term start + 7*(week_due-1) + 4 days) \u2192 row dropped"
+    },
+    "dates": {
+      "fixed": 6638,
+      "fixed_pct": 100.0,
+      "planted_eu_dates": 6638
+    },
+    "device_offset": {
+      "abs_error": 0.0029,
+      "applied": true,
+      "estimated_from_data": 0.7029,
+      "planted": 0.7
+    },
+    "duplicates": {
+      "accounting_ok": true,
+      "n_log_conflicting": 999,
+      "n_log_entries": 13427,
+      "n_log_exact": 12428,
+      "n_removed_by_us_conflicting": 999,
+      "n_removed_by_us_exact": 12398,
+      "n_removed_by_us_total": 13397,
+      "reconciliation": {
+        "conflicting_entries_vs_rows": "the 1-vs-0 difference here is one planted copy whose source row was re-pointed to an orphan assessment (block 5 \u00d7 block 10 overlap): S5 keeps the copy alone in its grain; the orphaned source is dropped at S6 \u2014 the outcome row survives, counted under orphans",
+        "exact_entries_vs_rows": "each log entry plants exactly ONE copy-row, so rows removed should equal entries, EXCEPT (a) duplicate rows whose own grain key was itself hit by garbage (NULL-date grains are kept, not deduped \u2014 see S5), (b) dup SOURCE rows that another block re-pointed to an orphan FK: the copy survives S5 with n=1 and its source drops at S6 instead"
+      }
+    },
+    "imputation": {
+      "clicks": {
+        "hit_rate": 0.0774,
+        "n_imputed": 4611,
+        "n_kept_null": 0,
+        "planted_in_log": 4611
+      },
+      "imd_band": {
+        "hit_rate": 0.1397,
+        "imputed": 553,
+        "kept_null": 0,
+        "located": 551,
+        "method": "mode-within-region",
+        "planted": 551
+      },
+      "wellbeing_mae": {
+        "active_minutes": 11.8453,
+        "mood": 0.9005,
+        "n_compared": {
+          "active_minutes": 15479,
+          "mood": 1738,
+          "sleep_hours": 1757,
+          "stress_level": 1797
+        },
+        "sleep_hours": 0.7993,
+        "stress_level": 0.8063
+      }
+    },
+    "mnar": {
+      "bias_on_mean_pp": 8.6682,
+      "bias_unit": "percentage points of the 0-100 score scale",
+      "mean_observed_scores_in_cleaned": 64.3072,
+      "mean_pristine_of_same_pool": 55.639,
+      "n_mnar_entries_in_log": 160659,
+      "n_null_scores_left_null": 160179,
+      "statement": "low scores under-represented in the surviving data; the observed mean sits HIGHER than the true mean by the bias-on-mean number above. No imputation was applied \u2014 the sensitivity is disclosed instead."
+    },
+    "n_log_entries": 214551,
+    "normalization": {
+      "mapping_inferred": {
+        "gender": {
+          "F": "Female",
+          "Female": "Female",
+          "M": "Male",
+          "Male": "Male",
+          "female": "Female",
+          "male": "Male"
+        },
+        "region": {
+          "LONDON": "London",
+          "London": "London",
+          "MIDLANDS": "Midlands",
+          "Midlands": "Midlands",
+          "NORTH": "North",
+          "NORTH WEST": "North West",
+          "North": "North",
+          "North West": "North West",
+          "North-West": "North West",
+          "SCOTLAND": "Scotland",
+          "SOUTH EAST": "South East",
+          "SOUTH WEST": "South West",
+          "Scotland": "Scotland",
+          "South East": "South East",
+          "South West": "South West",
+          "South-East": "South East",
+          "South-West": "South West",
+          "YORKSHIRE": "Yorkshire",
+          "Yorkshire": "Yorkshire",
+          "london": "London",
+          "north": "North",
+          "scotland": "Scotland",
+          "south east": "South East",
+          "south west": "South West",
+          "yorkshire": "Yorkshire"
+        }
+      },
+      "planted_cells": 120,
+      "restored_pct": 100.0,
+      "restored_to_pristine": 120
+    },
+    "orphans": {
+      "dropped_by_us": 40,
+      "match": true,
+      "planted_in_log": 40
+    },
+    "outliers": {
+      "bot_burst_rows_planted_in_log": 16,
+      "bot_burst_rows_removed": 16,
+      "bot_recall": 1.0,
+      "contextual_flagged_offerings": {
+        "n": 1,
+        "offering_ids": [
+          "O079"
+        ]
+      },
+      "point_outliers_handled": {
+        "score_0_kept_as_real": 29,
+        "score_gt100_nulled": 23,
+        "score_lt0_nulled": 0
+      },
+      "reading_week_rows_planted_in_log": 1282,
+      "submissions_score_0_entries_in_log": 29
+    },
+    "source": "data/injections_log.json (grading key)",
+    "unit_fix": {
+      "corrected_pct": 97.98,
+      "corrected_to_pristine_within_0.01": 922,
+      "located_in_output": 941,
+      "planted_minutes_rows": 941
+    },
+    "weights": {
+      "exact_pct": 11.11,
+      "items_pristine": 36,
+      "items_recovered_exact": 4,
+      "n_fixed_sum_100": 4,
+      "n_offering_broken": 4,
+      "note": "repair is a proportional rescale (\u00d7100/\u03a3, largest-remainder rounding); exact per-item recovery of the pristine integers is reported, not assumed"
+    }
+  }
+}

@@ -35,7 +35,15 @@ FAIL_WATCH_PCT = 15
 GAP_WATCH_PP = 5
 N_SMALL = 30
 
-v = lambda t: f"read_csv_auto('{os.path.join(DATA, t + '.csv')}', header=true)"
+v = lambda t: f"read_csv_auto('{_csv_path(t)}', header=true)"
+
+
+def _csv_path(t):
+    """Prefer the plain .csv; fall back to the committed .csv.gz (identical data)."""
+    p = os.path.join(DATA, t + ".csv")
+    if not os.path.exists(p):
+        p = os.path.join(DATA, t + ".csv.gz")
+    return p
 
 db = duckdb.connect()
 for tbl in ("students", "enrollments", "course_offerings", "terms", "lectures",
@@ -512,6 +520,10 @@ def emit_college():
         mnar_pct=w(mnar / subs * 100, 1),
         note="2026A is the live term frozen at week 8 — its outcome mix is partial by design.")
     jdump(dict(home=home, modules=modules, equity=equity, trends=trends), "college.json")
+    # the course-card photos (deterministic pick by id hash, like the prototype)
+    nature = sorted(f for f in os.listdir(os.path.join(ROOT, "dashboard", "public", "assets", "nature"))
+                    if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))
+    jdump(dict(nature=nature), "assets.json")
 
     # module details
     for mc, title, in db.execute("SELECT module_code, title FROM modules ORDER BY 1").fetchall():

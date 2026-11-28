@@ -3,7 +3,7 @@ _archive/
 frontend-preview/
 
 # ---- generated data: reproduce from the "MyCampus" seed ----
-data/
+data/*
 phase2/data/
 
 # ---- submission artifacts: rebuild via export_phase2.py / make_pdf.mjs ----
@@ -68,3 +68,14 @@ reports/builders/phase4/screenshots/
 reports/builders/phase2/data/
 reports/builders/phase2/diagram.pdf
 AMS1910_Phase3_Group1.zip
+
+# ---- dashboard-recreation is the local Flask reference (not part of the repo) ----
+dashboard-recreation/
+
+# ---- the committed dataset: cleaned layer, gzipped (145MB -> 25MB) ----
+data/*
+data/cleaned/*
+!data/cleaned/
+!data/cleaned/*.csv.gz
+!data/quality_checks.json
+!data/cleaning_report.json

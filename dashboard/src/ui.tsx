@@ -17,6 +17,21 @@ ChartJS.defaults.font.family = "Lato,'Segoe UI',system-ui,sans-serif";
 export const dataUrl = (p: string) => `${import.meta.env.BASE_URL}data/${p}`;
 const cache = new Map<string, Promise<unknown>>();
 
+// deterministic course-card photo: hash the id -> one of the nature images
+let NATURE: string[] = [];
+fetch(dataUrl("assets.json")).then((r) => r.json()).then((a) => { NATURE = a.nature || []; }).catch(() => {});
+export const pic = (id: string) => {
+  const hue = [...String(id)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360;
+  const f = NATURE.length ? NATURE[(hue * 7) % NATURE.length] : null;
+  const bg = `linear-gradient(135deg,hsl(${hue},35%,38%),hsl(${(hue + 50) % 360},40%,60%))`;
+  return (
+    <div className="ph" style={{ background: bg }}>
+      {f && <img src={`${import.meta.env.BASE_URL}assets/nature/${f}`} alt=""
+        onError={(e) => { e.currentTarget.remove(); }} />}
+    </div>
+  );
+};
+
 export function useData<T>(path: string): T | null {
   const [state, setState] = useState<T | null>(null);
   useEffect(() => {

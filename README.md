@@ -67,13 +67,16 @@ gen/                generator: 12 tables, seed "MyCampus"        (pure python + 
 messy/              12 defect blocks + answer-key log
 cleaning/           S0–S12 cleaning stages, every repair measured
 eda/                statistics: univariate → bivariate → temporal → tests → fairness
+data/cleaned/       the committed dataset (gzipped CSVs — identical to the .csv layer)
 dashboard_data.py   cleaned CSVs -> static JSON (what the React app fetches)
 dashboard/          React + Vite frontend: student / instructor / college
 reports/            the three reports in .md / .pdf / .docx
 ```
 
-**Dashboard stat.** The Flask prototype is kept as a reference (`dashboard-recreation/`);
-the production app is fully client-side and deploys anywhere static files go.
+**Dashboard stat.** The app is fully client-side: the data generator precomputes every
+screen's numbers into static JSON, so the whole dashboard deploys as static files.
+Deploy it yourself: `python3 dashboard_data.py && cd dashboard && npm run build` →
+serve `dist/` (or `vercel` from this folder).
 
 ## 📄 License
 

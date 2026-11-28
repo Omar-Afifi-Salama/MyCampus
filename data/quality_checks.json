@@ -1,0 +1,508 @@
+{
+  "raw": {
+    "check1": {
+      "tables": [
+        {
+          "table": "students",
+          "pk": [
+            "student_id"
+          ],
+          "rows": 2000,
+          "distinct_pks": 2000,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "instructors",
+          "pk": [
+            "instructor_id"
+          ],
+          "rows": 80,
+          "distinct_pks": 80,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "modules",
+          "pk": [
+            "module_code"
+          ],
+          "rows": 40,
+          "distinct_pks": 40,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "terms",
+          "pk": [
+            "term_id"
+          ],
+          "rows": 5,
+          "distinct_pks": 5,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "course_offerings",
+          "pk": [
+            "offering_id"
+          ],
+          "rows": 200,
+          "distinct_pks": 200,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "enrollments",
+          "pk": [
+            "enrollment_id"
+          ],
+          "rows": 40000,
+          "distinct_pks": 40000,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "lectures",
+          "pk": [
+            "lecture_id"
+          ],
+          "rows": 4080,
+          "distinct_pks": 4080,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "attendance",
+          "pk": [
+            "attendance_id"
+          ],
+          "rows": 809032,
+          "distinct_pks": 809032,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "assessments",
+          "pk": [
+            "assessment_id"
+          ],
+          "rows": 1800,
+          "distinct_pks": 1800,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "submissions",
+          "pk": [
+            "submission_id"
+          ],
+          "rows": 333881,
+          "distinct_pks": 333881,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0,
+          "natural_grain": {
+            "columns": [
+              "student_id",
+              "assessment_id"
+            ],
+            "distinct": 332882,
+            "duplicate_rows": 999
+          }
+        },
+        {
+          "table": "activity",
+          "pk": [
+            "activity_id"
+          ],
+          "rows": 3119512,
+          "distinct_pks": 3119512,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0,
+          "natural_grain": {
+            "columns": [
+              "student_id",
+              "offering_id",
+              "date"
+            ],
+            "distinct": 3102374,
+            "duplicate_rows": 17138
+          }
+        },
+        {
+          "table": "wellbeing",
+          "pk": [
+            "student_id",
+            "date"
+          ],
+          "rows": 117600,
+          "distinct_pks": 117600,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        }
+      ],
+      "total_duplicate_rows": 18137,
+      "passed": false
+    },
+    "check2": {
+      "offerings": 200,
+      "passing_offerings": 196,
+      "failing_offerings": 4,
+      "failing": [
+        {
+          "offering_id": "O174",
+          "n_items": 9,
+          "weight_sum": 92.0
+        },
+        {
+          "offering_id": "O186",
+          "n_items": 9,
+          "weight_sum": 92.0
+        },
+        {
+          "offering_id": "O191",
+          "n_items": 9,
+          "weight_sum": 92.0
+        },
+        {
+          "offering_id": "O196",
+          "n_items": 9,
+          "weight_sum": 92.0
+        }
+      ],
+      "passed": false
+    },
+    "check3": {
+      "submissions": {
+        "rows": 333881,
+        "score_negative": 0,
+        "score_over_100": 23,
+        "score_zero_kept": 29,
+        "score_null_blank": 160659,
+        "score_unparsable": 0
+      },
+      "wellbeing": {
+        "rows": 117600,
+        "stress_out_of_1_5": 579,
+        "stress_null": 1797,
+        "mood_out_of_1_5": 0,
+        "mood_null": 1738
+      },
+      "students": {
+        "rows": 2000,
+        "prior_gpa_over_4": 13,
+        "prior_gpa_negative": 0,
+        "prior_gpa_null": 0
+      },
+      "total_violations": 615,
+      "passed": false
+    },
+    "check4": {
+      "submissions": 333881,
+      "evaluable": 333866,
+      "before_due_violations": 40,
+      "examples": [
+        {
+          "student": "S0004",
+          "assessment": "AS1269",
+          "submitted": "2026-04-10",
+          "due": "2026-04-24"
+        },
+        {
+          "student": "S0015",
+          "assessment": "AS1282",
+          "submitted": "2026-02-27",
+          "due": "2026-03-13"
+        },
+        {
+          "student": "S0016",
+          "assessment": "AS0025",
+          "submitted": "2024-11-15",
+          "due": "2024-11-29"
+        },
+        {
+          "student": "S0111",
+          "assessment": "AS1161",
+          "submitted": "2026-04-10",
+          "due": "2026-04-24"
+        },
+        {
+          "student": "S0177",
+          "assessment": "AS0773",
+          "submitted": "2025-11-28",
+          "due": "2025-12-12"
+        }
+      ],
+      "unparsed_dates": 0,
+      "blank_dates": 0,
+      "unjoinable_rows": 15,
+      "eu_format_dates": {
+        "columns": {
+          "lectures.date": {
+            "slash_format_values": 61,
+            "day_gt12_evidence": 29
+          },
+          "submissions.submitted_on": {
+            "slash_format_values": 6680,
+            "day_gt12_evidence": 4168
+          }
+        },
+        "total_slash_format_values": 6741
+      },
+      "passed": false
+    },
+    "check5": {
+      "term": "2026A",
+      "frozen_week": 8,
+      "live_submissions": 47795,
+      "score_zero": 4,
+      "score_null": 23792,
+      "future_items_scored": 0,
+      "future_items_blank": 0,
+      "past_items_blank": 23792,
+      "unjoinable_or_other_terms": 286086,
+      "passed": true
+    }
+  },
+  "cleaned": {
+    "check1": {
+      "tables": [
+        {
+          "table": "students",
+          "pk": [
+            "student_id"
+          ],
+          "rows": 2000,
+          "distinct_pks": 2000,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "instructors",
+          "pk": [
+            "instructor_id"
+          ],
+          "rows": 80,
+          "distinct_pks": 80,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "modules",
+          "pk": [
+            "module_code"
+          ],
+          "rows": 40,
+          "distinct_pks": 40,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "terms",
+          "pk": [
+            "term_id"
+          ],
+          "rows": 5,
+          "distinct_pks": 5,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "course_offerings",
+          "pk": [
+            "offering_id"
+          ],
+          "rows": 200,
+          "distinct_pks": 200,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "enrollments",
+          "pk": [
+            "enrollment_id"
+          ],
+          "rows": 40000,
+          "distinct_pks": 40000,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "lectures",
+          "pk": [
+            "lecture_id"
+          ],
+          "rows": 4080,
+          "distinct_pks": 4080,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "attendance",
+          "pk": [
+            "attendance_id"
+          ],
+          "rows": 809007,
+          "distinct_pks": 809007,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "assessments",
+          "pk": [
+            "assessment_id"
+          ],
+          "rows": 1800,
+          "distinct_pks": 1800,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        },
+        {
+          "table": "submissions",
+          "pk": [
+            "submission_id"
+          ],
+          "rows": 332827,
+          "distinct_pks": 332827,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0,
+          "natural_grain": {
+            "columns": [
+              "student_id",
+              "assessment_id"
+            ],
+            "distinct": 332827,
+            "duplicate_rows": 0
+          }
+        },
+        {
+          "table": "activity",
+          "pk": [
+            "activity_id"
+          ],
+          "rows": 3102358,
+          "distinct_pks": 3102358,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0,
+          "natural_grain": {
+            "columns": [
+              "student_id",
+              "offering_id",
+              "date"
+            ],
+            "distinct": 3102358,
+            "duplicate_rows": 0
+          }
+        },
+        {
+          "table": "wellbeing",
+          "pk": [
+            "student_id",
+            "date"
+          ],
+          "rows": 117600,
+          "distinct_pks": 117600,
+          "null_pk_rows": 0,
+          "duplicate_rows": 0
+        }
+      ],
+      "total_duplicate_rows": 0,
+      "passed": true
+    },
+    "check2": {
+      "offerings": 200,
+      "passing_offerings": 200,
+      "failing_offerings": 0,
+      "failing": [],
+      "passed": true
+    },
+    "check3": {
+      "submissions": {
+        "rows": 332827,
+        "score_negative": 0,
+        "score_over_100": 0,
+        "score_zero_kept": 29,
+        "score_null_blank": 160179,
+        "score_unparsable": 0
+      },
+      "wellbeing": {
+        "rows": 117600,
+        "stress_out_of_1_5": 0,
+        "stress_null": 0,
+        "mood_out_of_1_5": 0,
+        "mood_null": 0
+      },
+      "students": {
+        "rows": 2000,
+        "prior_gpa_over_4": 0,
+        "prior_gpa_negative": 0,
+        "prior_gpa_null": 13
+      },
+      "total_violations": 0,
+      "passed": true
+    },
+    "check4": {
+      "submissions": 332827,
+      "evaluable": 332827,
+      "before_due_violations": 0,
+      "examples": [],
+      "unparsed_dates": 0,
+      "blank_dates": 0,
+      "unjoinable_rows": 0,
+      "eu_format_dates": {
+        "columns": {},
+        "total_slash_format_values": 0
+      },
+      "passed": true
+    },
+    "check5": {
+      "term": "2026A",
+      "frozen_week": 8,
+      "live_submissions": 47650,
+      "score_zero": 4,
+      "score_null": 23718,
+      "future_items_scored": 0,
+      "future_items_blank": 0,
+      "past_items_blank": 23718,
+      "unjoinable_or_other_terms": 285177,
+      "passed": true
+    }
+  },
+  "summary": [
+    {
+      "check": 1,
+      "name": "Unique IDs",
+      "raw_passed": false,
+      "cleaned_passed": true,
+      "note": "PKs per SCHEMA.md; activity PK is activity_id AND its natural grain (student_id, offering_id, date); wellbeing PK is (student_id, date) (no surrogate); submissions also checked on natural grain (student_id, assessment_id) because mess block 5 plants conflicting duplicates under new submission_ids. Cleaning rule S5 dedups."
+    },
+    {
+      "check": 2,
+      "name": "Weights = 100 per course",
+      "raw_passed": false,
+      "cleaned_passed": true,
+      "note": "Sum of assessments.weight_pct must equal 100 per offering. The raw dataset is allowed to fail here pre-Phase-B; the check must be a pass after regeneration."
+    },
+    {
+      "check": 3,
+      "name": "Scores within limits",
+      "raw_passed": false,
+      "cleaned_passed": true,
+      "note": "score<0 and score>100 (the planted 999s) are violations; score=0 is kept-but-tail per policy S4 (a zero is a real thing a student can earn) and NULLs are reported separately. stress_level and mood must be within 1-5 (S4); prior_gpa within 0-4 (S4)."
+    },
+    {
+      "check": 4,
+      "name": "Valid date sequences",
+      "raw_passed": false,
+      "cleaned_passed": true,
+      "note": "Due date = term_start + 7x(week_due-1) + 4 days (Friday of the due week), mirroring gen/grades.py. A submission dated before its due date is a violation. EU-format DD/MM/YYYY values in date columns are counted as day>12 evidence for cleaner rule S3."
+    },
+    {
+      "check": 5,
+      "name": "Ungraded = blank, not 0",
+      "raw_passed": true,
+      "cleaned_passed": true,
+      "note": "Live term 2026A (frozen as-of week 8, per data/context.json). Items with week_due > 8 that already carry a score are violations: future work must be blank or absent, never 0 (it would unfairly drop the student's running average)."
+    }
+  ]
+}

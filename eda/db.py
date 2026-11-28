@@ -12,11 +12,16 @@ EXPECTED = ("students", "enrollments", "course_offerings", "terms", "lectures",
 
 def build_db(indir):
     """Open duckdb, register the CSVs, build the shared temp tables."""
-    missing = [t for t in EXPECTED if not os.path.exists(os.path.join(indir, t + ".csv"))]
+    def _csv(t):
+        p = os.path.join(indir, t + ".csv")
+        if not os.path.exists(p):
+            p += ".gz"          # the committed dataset is gzipped
+        return p
+    missing = [t for t in EXPECTED if not os.path.exists(_csv(t))]
     if missing:
         raise SystemExit("missing tables in %s: %s" % (indir, ", ".join(missing)))
     db = duckdb.connect()
-    v = lambda t: "read_csv_auto(%r, header=true)" % (os.path.join(indir, t + ".csv"),)
+    v = lambda t: "read_csv_auto(%r, header=true)" % (_csv(t),)
 
     # FROZEN-header spot check — warn only (cleaned dir may be mid-regeneration)
     hdr_notes = []

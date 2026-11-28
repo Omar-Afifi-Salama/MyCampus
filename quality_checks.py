@@ -150,11 +150,16 @@ def setup_macros(con: duckdb.DuckDBPyConnection) -> None:
 
 
 def load_dataset(con: duckdb.DuckDBPyConnection, directory: Path) -> None:
-    """Load all 12 CSVs of one dataset into DuckDB tables (all VARCHAR)."""
+    """Load all 12 CSVs of one dataset into DuckDB tables (all VARCHAR).
+
+    Prefers the plain .csv; falls back to the committed .csv.gz (identical data).
+    """
     for table in TABLES:
         path = directory / f"{table}.csv"
         if not path.exists():
-            raise FileNotFoundError(f"missing CSV: {path}")
+            path = directory / f"{table}.csv.gz"
+        if not path.exists():
+            raise FileNotFoundError(f"missing CSV: {directory / (table + '.csv[.gz]')}")
         con.execute(
             f"""
             CREATE TABLE "{table}" AS
