@@ -72,10 +72,16 @@ AMS1910_Phase3_Group1.zip
 # ---- dashboard-recreation is the local Flask reference (not part of the repo) ----
 dashboard-recreation/
 
-# ---- the committed dataset: cleaned layer, gzipped (145MB -> 25MB) ----
+# ---- the committed dataset: all three layers, gzipped (145MB/layer -> ~25MB) ----
 data/*
-data/cleaned/*
+!data/clean/
+!data/messy/
 !data/cleaned/
+data/clean/*
+data/messy/*
+data/cleaned/*
+!data/clean/*.csv.gz
+!data/messy/*.csv.gz
 !data/cleaned/*.csv.gz
 !data/quality_checks.json
 !data/cleaning_report.json

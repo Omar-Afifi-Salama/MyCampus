@@ -46,17 +46,28 @@ Other docs: [CONTRIBUTIONS.md](CONTRIBUTIONS.md) · [EXTRACTION.md](EXTRACTION.m
 
 Full statement: [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
 
-## 🚀 Quickstart
+## 🚀 Running each stage
+
+| Stage | Command | Produces | Time |
+|---|---|---|---|
+| **1. Generate the world** | `python3 generate_data.py` | `data/clean/` — 12 pristine tables | ~7 s |
+| **2. Break it on purpose** | `python3 make_messy.py` | `data/messy/` + `injections_log.json` (the answer key) | ~18 s |
+| **3. Clean + prove it** | `python3 clean_data.py` | `data/cleaned/` + `cleaning_report.json` | ~48 s |
+| **4. Quality check** | `python3 quality_checks.py` | raw 1/5 → cleaned 5/5 proof | ~30 s |
+| **5. Analysis (EDA)** | `python3 eda.py --in data/cleaned --tables data/phase3_tables --charts charts_phase3` | `phase3_summary.json` + 70 CSV tables + 42 figures | ~20 s |
+| **6. Dashboard data** | `python3 dashboard_data.py` | `dashboard/public/data/` — static JSON for the app | ~100 s |
+| **7. Dashboard (dev)** | `cd dashboard && npm install && npm run dev` | the app on `localhost:5173` | — |
+| **8. Dashboard (deploy)** | `cd dashboard && npm run build` → serve `dist/` (or `vercel`) | the static production build | — |
+| **9. Reports** | `node reports/builders/phase3+4/make_docx.mjs` (+ LibreOffice → PDF) | the report documents | ~10 s |
+
+The committed dataset (`data/clean`, `data/messy`, `data/cleaned` — gzipped) is the
+**output of stages 1–3**, so steps 1–3 are optional: clone and jump straight to step 4.
+Prefer plain CSVs? `gunzip` any `*.csv.gz` — every loader accepts either.
+
+#### Quickstart (clone → dashboard in three commands)
 
 ```bash
-pip install duckdb matplotlib
-
-# 1. generate the world, break it, clean it, analyze it
-python3 gen/main.py && python3 messy/main.py && python3 cleaning/main.py
-python3 eda.py --in data/cleaned --tables data/phase3_tables --charts charts_phase3
-
-# 2. the dashboard (React + Vite)
-python3 dashboard_data.py          # emits static JSON from the cleaned CSVs
+python3 dashboard_data.py          # uses the committed cleaned layer
 cd dashboard && npm install && npm run dev
 ```
 
