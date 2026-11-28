@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, Fig, Tiles, Tile, Logo, HistChart, NAVY, BLUE, ORG, GREY, LIGHT, avg, med } from "./ui";
+import { useData, Fig, Tiles, Tile, Logo, HistChart, pic, NAVY, BLUE, ORG, GREY, LIGHT, avg, med } from "./ui";
 import type { StudentData } from "./types";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
