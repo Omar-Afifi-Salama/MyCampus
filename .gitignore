@@ -84,3 +84,7 @@ data/cleaned/*
 !data/cleaned/*.csv.gz
 !data/quality_checks.json
 !data/cleaning_report.json
+
+# ---- the react app entry + public assets are needed (were caught by *.html / *.svg) ----
+!dashboard/index.html
+!dashboard/public/*.svg
