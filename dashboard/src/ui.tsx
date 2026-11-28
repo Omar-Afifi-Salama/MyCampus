@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement,
          LineElement, BarController, LineController, ScatterController, Filler,
          Tooltip, Legend } from "chart.js";
+import { Chart } from "react-chartjs-2";
 import type { ChartData, ChartOptions } from "chart.js";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement,
@@ -76,8 +77,7 @@ export function Fig({ title, capn, type, data, options }: {
     <figure className="card" style={{ margin: 0 }}>
       <h2>{title}</h2>
       <div className="cv">
-        <canvas ref={(c) => { if (c) new ChartJS(c, { type: type as never, data: data as never, options: options as never }); }}
-                role="img" aria-label={title} />
+        <Chart type={type as "bar" | "line"} data={data} options={options} />
       </div>
       <p className="cm">{capn}</p>
     </figure>
@@ -85,32 +85,32 @@ export function Fig({ title, capn, type, data, options }: {
 }
 
 // a bar histogram with an optional "you/mean" marker line drawn over the bars
+const markerPlugin = (mark: number | null, label: string) =>
+  mark == null ? [] : [{
+    id: "marker",
+    afterDatasetsDraw(c: ChartJS) {
+      const a = c.chartArea;
+      const x = a.left + (mark / 100) * (a.right - a.left);
+      const g = c.ctx;
+      g.save(); g.strokeStyle = ORG; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke();
+      g.fillStyle = ORG; g.font = "bold 12px sans-serif"; g.fillText(label, x + 5, a.top + 12);
+      g.restore();
+    },
+  }];
+
 export function HistChart({ counts, mark, label = "You" }: {
   counts: number[]; mark: number | null; label?: string;
 }) {
-  const ref = (c: HTMLCanvasElement | null) => {
-    if (!c) return;
-    const chart = new ChartJS(c, {
-      type: "bar",
-      data: { labels: counts.map((_, i) => `${i * 10}–${i * 10 + 10}`),
-              datasets: [{ data: counts, backgroundColor: LIGHT }] },
-      options: { responsive: true, maintainAspectRatio: false,
+  return (
+    <Chart type="bar" plugins={markerPlugin(mark, label)}
+      data={{ labels: counts.map((_, i) => `${i * 10}–${i * 10 + 10}`),
+              datasets: [{ data: counts, backgroundColor: LIGHT }] }}
+      options={{ responsive: true, maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: { x: { title: { display: true, text: "Score (%)" } },
-                  y: { beginAtZero: true, title: { display: true, text: "Number of students" } } } },
-    });
-    if (mark != null) {
-      const a = chart.chartArea, x = a.left + (mark / 100) * (a.right - a.left);
-      const g = c.getContext("2d");
-      if (g) {
-        g.save(); g.strokeStyle = ORG; g.lineWidth = 3;
-        g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke();
-        g.fillStyle = ORG; g.font = "bold 12px sans-serif"; g.fillText(label, x + 5, a.top + 12);
-        g.restore();
-      }
-    }
-  };
-  return <div className="cv"><canvas ref={ref} /></div>;
+                  y: { beginAtZero: true, title: { display: true, text: "Number of students" } } } }} />
+  );
 }
 
 export function Tiles({ children }: { children: React.ReactNode }) {
