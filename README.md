@@ -1,70 +1,80 @@
-# MyCampus — a synthetic campus dataset with provable cleaning
+<div align="center">
 
-Course project for **AMS 1910: Introduction to Data Science**.
-Team: Omar Afifi · Mohamed Sherif · Doaa Mostafa — Instructor: Yahia Tohamy.
+# 🎓 MyCampus
 
-We build a complete synthetic campus (2,000 students, 40 courses, 5 terms —
-about 3.1 million daily activity logs), deliberately break the data in twelve
-documented ways, clean it with stated rules, and **prove every repair** against
-the withheld true values. Then we analyse behaviour → outcome links, predict
-final grades week by week with honest error bands, and check outcomes across
-socio-economic bands.
+**A synthetic campus dataset with provable cleaning, honest analysis, and a three-persona academic dashboard.**
 
-The whole dataset reproduces from one seed string:
+[![License: MIT](https://img.shields.io/badge/License-MIT-E69F00.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12-0072B2?logo=python&logoColor=white)](https://www.python.org/)
+[![React](https://img.shields.io/badge/Frontend-React_+_Vite-009E73?logo=react&logoColor=white)](dashboard/)
+[![Live demo](https://img.shields.io/badge/Live-demo-E69F00?logo=vercel&logoColor=white)](#-live-dashboard)
+[![AMS 1910 · Group 1](https://img.shields.io/badge/AMS%201910-Group%201-2E4057)](reports/)
 
-```
-python3 generate_data.py     # builds the clean world        (~7 s)
-python3 make_messy.py        # plants 12 defect types        (~18 s)
-python3 clean_data.py        # cleans + writes the proof     (~50 s)
-```
+</div>
 
-Same commands, same machine or not — the output is byte-identical, because
-every random draw flows from one seeded stream.
+MyCampus is a **fully synthetic** university world: a generator writes a clean campus,
+a second script breaks it on purpose (12 defect blocks — duplicates, device bias, MNAR
+scores, bot bursts…), a cleaner repairs it with stated rules and proves every repair
+against the answer key, an analysis layer turns the result into statistics and figures,
+and a **React dashboard** serves three personas: **student**, **instructor**, and
+**college**.
 
-## The quality story in one table
+Everything is reproducible from one seed: `random.Random("MyCampus")` — no downloaded
+datasets anywhere.
 
-Run `python3 quality_checks.py` and it checks both versions against the five
-rules from the course manual:
+---
 
-| Check | Raw data | Cleaned data |
+## 📚 Reports
+
+Every phase lives in [`reports/`](reports/) in three formats (`.md` / `.pdf` / `.docx`):
+
+| Phase | What it is | Formats |
 |---|---|---|
-| 1. Unique IDs | Fail — 18,137 duplicates | Pass |
-| 2. Weights sum to 100 | Fail — 4 offerings at 92% | Pass — 200/200 |
-| 3. Scores within limits | Fail — 615 violations | Pass |
-| 4. Valid date sequences | Fail — 40 backdated | Pass |
-| 5. Ungraded = blank, not 0 | Pass | Pass |
+| [Phase 1 — Proposal](reports/phase1_proposal/) | The project pitch: what we build and why | [.md](reports/phase1_proposal/proposal-final.md) · [.pdf](reports/phase1_proposal/proposal-final.pdf) · [.docx](reports/phase1_proposal/proposal-final.docx) |
+| [Phase 2 — Cleaning](reports/phase2_cleaning/) | 12 defect blocks, the cleaning stages, and the proof | [.md](reports/phase2_cleaning/PHASE2_REPORT.md) · [.pdf](reports/phase2_cleaning/PHASE2_REPORT.pdf) · [.docx](reports/phase2_cleaning/PHASE2_REPORT.docx) |
+| [Phase 3+4 — Analysis & Dashboard](reports/phase3-4_analysis/) | EDA + visualization + the three-persona dashboard | [.md](reports/phase3-4_analysis/PHASE3-4_REPORT.md) · [.pdf](reports/phase3-4_analysis/PHASE3-4_REPORT.pdf) · [.docx](reports/phase3-4_analysis/PHASE3-4_REPORT.docx) |
 
-Every repair is checked against an answer key the generator wrote before the
-data was dirtied — see `data/cleaning_report.json` after a run.
+Other docs: [CONTRIBUTIONS.md](CONTRIBUTIONS.md) · [EXTRACTION.md](EXTRACTION.md) (the 53-item analysis catalogue) · [SCHEMA.md](SCHEMA.md)
 
-## Repo layout
+## 👥 Team & contributions
 
-| Path | What it is |
-|---|---|
-| `gen/` | The generator package: behaviour laws, one RNG stream, 12 tables |
-| `messy/` | The imperfection layer: 12 defect blocks, each logged with its true values |
-| `cleaning/` | The cleaning pipeline: stages S0–S10, one rule per problem |
-| `generate_data.py`, `make_messy.py`, `clean_data.py` | Thin CLIs into the packages |
-| `eda.py` | Computes the analysis values (behaviour terciles, prediction backtest, equity gap) |
-| `quality_checks.py` | The five quality checks, raw vs cleaned |
-| `export_phase2.py` | Builds the Phase-2 submission data files |
-| `SCHEMA.md` | The full data dictionary and design contract |
-| `VALUES.md` | Every analysis value the project must produce |
-| `phase2/` | Phase-2 report source + diagram |
-| `proposal.md`, `proposal-final.md` | The project proposal (source text) |
-| `images/` | Dashboard screenshots used in the proposal |
+| Member | GitHub | Led |
+|---|---|---|
+| **Omar Afifi** (202500344) | [@Omar-Afifi-Salama](https://github.com/Omar-Afifi-Salama) | Code and dashboard build; helped in both the EDA and the visualizations |
+| **Mohamed Sherif** (202500409) | [@sheefo0](https://github.com/sheefo0) | Exploratory data analysis |
+| **Doaa Mostafa** (202302673) | [@doaa29-hub](https://github.com/doaa29-hub) | Visualization design |
 
-## Documents
+Full statement: [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
 
-- `proposal-final.md` — the project proposal
-- `phase2/PHASE2_REPORT.md` — the Phase-2 dataset report
-- Both render to PDF with the small scripts next to them (`frontend-preview/impdf.mjs`, `phase2/make_pdf.mjs` — kept locally, not committed).
+## 🚀 Quickstart
 
-## Notes
+```bash
+pip install duckdb matplotlib
 
-- No real data anywhere: every row is synthetic, generated under stated
-  behaviour laws (diligence → ability/engagement/attendance, a calibrated
-  socio-economic drag, deadline effects, dropout behaviour).
-- The wellbeing module covers only an opt-in cohort; instructors never see it.
-- MNAR scores are deliberately **never imputed** — the bias they would cause
-  is measured and disclosed instead.
+# 1. generate the world, break it, clean it, analyze it
+python3 gen/main.py && python3 messy/main.py && python3 cleaning/main.py
+python3 eda.py --in data/cleaned --tables data/phase3_tables --charts charts_phase3
+
+# 2. the dashboard (React + Vite)
+python3 dashboard_data.py          # emits static JSON from the cleaned CSVs
+cd dashboard && npm install && npm run dev
+```
+
+## 🏗️ Architecture
+
+```
+gen/                generator: 12 tables, seed "MyCampus"        (pure python + duckdb)
+messy/              12 defect blocks + answer-key log
+cleaning/           S0–S12 cleaning stages, every repair measured
+eda/                statistics: univariate → bivariate → temporal → tests → fairness
+dashboard_data.py   cleaned CSVs -> static JSON (what the React app fetches)
+dashboard/          React + Vite frontend: student / instructor / college
+reports/            the three reports in .md / .pdf / .docx
+```
+
+**Dashboard stat.** The Flask prototype is kept as a reference (`dashboard-recreation/`);
+the production app is fully client-side and deploys anywhere static files go.
+
+## 📄 License
+
+[MIT](LICENSE) — Omar Afifi, Mohamed Sherif, Doaa Mostafa.

@@ -49,3 +49,12 @@ phase4/node_modules
 
 # ---- merged phase 3+4 report artifacts ----
 phase3+4/node_modules
+
+# ---- react dashboard: generated data + build output (regenerable) ----
+dashboard/public/data/
+dashboard/dist/
+
+# ---- the reports are part of the repo now (the professor browses them) ----
+!reports/**/*.pdf
+!reports/**/*.docx
+!reports/**/images/

@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useData, Fig, Tiles, Tile, Logo, NAVY, BLUE, ORG, GREY, LIGHT, PURPLE } from "./ui";
+import type { CollegeData, ModuleDetail } from "./types";
+
+export function CShell({ page, children }: { page: string; children: React.ReactNode }) {
+  return (<>
+    <header><Link to="/college"><Logo /></Link>
+      <button className="chip"><span className="av">ED</span><b>EDIN · College</b></button></header>
+    <nav>{[["home", "/college", "Home"], ["modules", "/college/modules", "Modules"],
+           ["equity", "/college/equity", "Equity"], ["trends", "/college/trends", "Trends"]]
+      .map(([k, to, t]) => <Link key={k} to={to} className={page === k ? "on" : ""}>{t}</Link>)}</nav>
+    <main>{children}</main>
+  </>);
+}
+
+export function CHome() {
+  const c = useData<CollegeData>("college.json");
+  if (!c) return <p className="muted">Loading the campus picture…</p>;
+  const h = c.home;
+  return (<>
+    <h1>Campus overview</h1>
+    <p className="muted">Completed terms 2024A–2025B plus the live 2026A snapshot, frozen at week {h.week}.</p>
+    <Tiles>
+      <Tile span="Students this term" b={h.students_now} small={`in ${h.courses_now} courses`} />
+      <Tile span="Pass-any rate" b={`${h.pass_pct}%`} small="pass + distinction, completed terms" />
+      <Tile span="Withdrawn" b={`${h.withdrawn_pct}%`} small="of completed enrollments" />
+      <Tile span="Campus attendance" b={`${h.attendance_rate}%`} small="present or late, all terms" />
+    </Tiles>
+    <h2 style={{ marginTop: 24 }}>Needs the college's attention</h2>
+    {h.alerts.map((a, i) => <div key={i} className={`alert ${a.level}`}><b>{a.kind}</b>{a.text}</div>)}
+    <Tiles>
+      <div className="card stat"><span>Final results so far</span>
+        {Object.entries(h.results).map(([k, v]) => <p key={k} style={{ margin: "2px 0" }}><b>{v}</b> {k}</p>)}
+      </div>
+      <Tile span="Recorded scores" b={h.n_submissions.toLocaleString("en-US")} small={`${h.missing_pct}% of submission scores are missing (MNAR)`} />
+    </Tiles>
+    <p className="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>
+  </>);
+}
+
+export function CModules() {
+  const c = useData<CollegeData>("college.json");
+  const [q, setQ] = useState("");
+  if (!c) return <p className="muted">Loading…</p>;
+  const L = c.modules.filter((m) => (m.code + " " + m.title).toLowerCase().includes(q.toLowerCase()));
+  const hardest = [...c.modules].filter((x) => x.mean_score != null).sort((a, b) => a.mean_score! - b.mean_score!).slice(0, 5);
+  const easiest = [...c.modules].filter((x) => x.mean_score != null).sort((a, b) => b.mean_score! - a.mean_score!).slice(0, 5);
+  const exportCsv = () => {
+    const csv = ["code,title,enrolled,pass_any_pct,fail_pct,withdrawn_pct,mean_score",
+      ...L.map((m) => [m.code, m.title, m.n, m.pass_any_pct, m.fail_pct, m.withdrawn_pct, m.mean_score].join(","))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "college_modules.csv"; a.click();
+  };
+  return (<>
+    <h1>Modules</h1>
+    <p className="muted">Completed terms, all {c.modules.length} modules. Rates with fewer than 30 students are hidden.</p>
+    <div className="card">
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+        <input id="srch" placeholder="Search module or title" aria-label="Search modules"
+          value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn" onClick={exportCsv}>Export (CSV)</button>
+      </div>
+      <div style={{ overflowX: "auto" }}><table>
+        <thead><tr><th>Module</th><th>Title</th><th>Enrolled</th><th>Pass-any</th><th>Failed</th><th>Withdrawn</th><th>Mean score</th><th>Watch</th></tr></thead>
+        <tbody>{L.map((m) => (
+          <tr key={m.code} onClick={() => (window.location.hash = `#/college/modules/${m.code}`)}>
+            <td><Link to={`/college/modules/${m.code}`}>{m.code}</Link></td><td>{m.title}</td><td>{m.n}</td>
+            <td>{m.pass_any_pct ?? "—"}%</td><td>{m.fail_pct ?? "—"}%</td><td>{m.withdrawn_pct ?? "—"}%</td>
+            <td>{m.mean_score ?? "—"}%</td><td>{m.watch && <span className="badge bad">fail rate</span>}</td></tr>))}
+        </tbody></table></div>
+    </div>
+    <div className="two">
+      <Fig title="Module difficulty league: hardest 5 (red) vs easiest 5 (green)" type="bar"
+        capn={`Mean recorded score per module. Hardest: ${hardest.map((x) => x.code).join(", ")}.`}
+        data={{ labels: [...hardest, ...easiest].map((m) => m.code), datasets: [
+          { data: [...hardest, ...easiest].map((m) => m.mean_score),
+            backgroundColor: [...hardest.map(() => ORG), ...easiest.map(() => LIGHT)] }] }}
+        options={{ indexAxis: "y", plugins: { legend: { display: false } },
+          scales: { x: { min: 0, max: 100, title: { display: true, text: "Mean recorded score (%)" } } } }} />
+      <Fig title="Fail rate per module (watch line at 15%)" type="bar"
+        capn="Orange modules sit above the 15% fail-rate watch line — the support-targeting list."
+        data={{ labels: c.modules.map((m) => m.code), datasets: [
+          { data: c.modules.map((m) => m.fail_pct), backgroundColor: c.modules.map((m) => (m.watch ? ORG : LIGHT)) }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Module" } }, y: { min: 0, title: { display: true, text: "Failed (%)" } } } }} />
+    </div>
+  </>);
+}
+
+export function CModule() {
+  const { code } = useParams();
+  const m = useData<ModuleDetail>(`modules/${code}.json`);
+  if (!m) return <p className="muted">Loading module…</p>;
+  return (<>
+    <p><Link to="/college/modules">← Modules</Link></p>
+    <div className="card"><h1 style={{ margin: 0 }}>{m.title}</h1>
+      <p className="muted" style={{ margin: "4px 0 0" }}>{m.code} · {m.n_enrollments} enrollments (completed terms)</p></div>
+    <Tiles>
+      <Tile span="Pass-any rate" b={`${m.pass_any_pct}%`} small="pass + distinction" />
+      <Tile span="Mean recorded score" b={`${m.mean_score}%`} small={`of ${m.n_scores.toLocaleString("en-US")} graded submissions`} />
+    </Tiles>
+    <div className="two">
+      <Fig title="Score distribution of the module" type="bar"
+        capn={`${m.n_scores.toLocaleString("en-US")} graded scores; the low tail is partly MNAR — missing scores are mostly low ones.`}
+        data={{ labels: m.hist.map((_, i) => `${i * 10}–${i * 10 + 10}`), datasets: [{ data: m.hist, backgroundColor: LIGHT }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Score (%)" } }, y: { beginAtZero: true, title: { display: true, text: "Submissions" } } } }} />
+      <Fig title="Final results of the module" type="bar"
+        capn="Counts of Pass, Distinction, Fail and Withdrawn across all completed terms."
+        data={{ labels: Object.keys(m.results), datasets: [{ data: Object.values(m.results), backgroundColor: [BLUE, LIGHT, ORG, GREY].slice(0, Object.keys(m.results).length) }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Result" } }, y: { beginAtZero: true, title: { display: true, text: "Enrollments" } } } }} />
+    </div>
+  </>);
+}
+
+export function CEquity() {
+  const c = useData<CollegeData>("college.json");
+  if (!c) return <p className="muted">Loading…</p>;
+  const e = c.equity;
+  const bs = e.per_band.map((x) => x.band);
+  return (<>
+    <h1>Equity: outcomes by IMD band</h1>
+    <div className="card"><h2>Pooled gap</h2>
+      <p><b>{e.gap.gap_pp} pp</b> between bands 8–10 ({e.gap.bands_hi_n.toLocaleString("en-US")} enrollments) and bands 1–3 ({e.gap.bands_lo_n.toLocaleString("en-US")}).</p>
+      <p className="muted">This shows association, not cause.</p></div>
+    <div className="two">
+      <Fig title="Pass-any rate by IMD band" type="bar"
+        capn="1 = most deprived. The gap runs from the most deprived bands upward."
+        data={{ labels: bs.map(String), datasets: [{ data: e.per_band.map((x) => x.pass_any_pct), backgroundColor: BLUE }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "IMD band" } }, y: { min: 0, max: 100, title: { display: true, text: "Pass-any (%)" } } } }} />
+      <Fig title="Withdrawal rate by IMD band" type="bar"
+        capn="Deprivation shows up first as leaving, not failing."
+        data={{ labels: bs.map(String), datasets: [{ data: e.per_band.map((x) => x.withdrawn_pct), backgroundColor: PURPLE }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "IMD band" } }, y: { min: 0, title: { display: true, text: "Withdrawn (%)" } } } }} />
+    </div>
+    <p className="muted">{e.definition}. {e.mnar_pct}% of submission scores are missing (mostly low ones), so score averages run high; outcome rates do not.</p>
+  </>);
+}
+
+export function CTrends() {
+  const c = useData<CollegeData>("college.json");
+  if (!c) return <p className="muted">Loading…</p>;
+  const t = c.trends, rows = t.by_term;
+  return (<>
+    <h1>Trends across terms</h1>
+    <div className="two">
+      <Fig title="Outcome mix per term" type="bar"
+        capn="Pass, Distinction, Fail and Withdrawn per term. 2026A is partial by design."
+        data={{ labels: rows.map((x) => x.term), datasets: [
+          ["Pass", "pass_pct", NAVY], ["Distinction", "distinction_pct", LIGHT], ["Fail", "fail_pct", ORG], ["Withdrawn", "withdrawn_pct", GREY]]
+          .map(([l, k, col]) => ({ label: l, data: rows.map((x) => x[k as keyof typeof x] as number), backgroundColor: col })) }}
+        options={{ scales: { x: { stacked: true, title: { display: true, text: "Term" } }, y: { stacked: true, max: 100, title: { display: true, text: "% of enrollments" } } } }} />
+      <Fig title="Campus attendance per term" type="line"
+        capn="Share of present+late across all sessions of the term."
+        data={{ labels: rows.map((x) => x.term), datasets: [{ label: "Attendance %", data: rows.map((x) => x.attendance_rate), borderColor: NAVY, backgroundColor: NAVY }] }}
+        options={{ scales: { x: { title: { display: true, text: "Term" } }, y: { min: 0, max: 100, title: { display: true, text: "Present+late (%)" } } } }} />
+      <Fig title="Engagement per term" type="bar"
+        capn="Mean clicks per platform record (student × course × day)."
+        data={{ labels: rows.map((x) => x.term), datasets: [{ data: rows.map((x) => x.mean_clicks_per_record), backgroundColor: BLUE }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Term" } }, y: { title: { display: true, text: "Mean clicks per record" } } } }} />
+      <Fig title="When students quit" type="bar"
+        capn="Withdrawals by term week, all completed terms — two windows for retention support."
+        data={{ labels: t.drop_weeks.map((x) => "Week " + x.week), datasets: [{ data: t.drop_weeks.map((x) => x.withdrawn), backgroundColor: PURPLE }] }}
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Term week" } }, y: { beginAtZero: true, title: { display: true, text: "Withdrawn" } } } }} />
+    </div>
+    <p className="muted">{t.note}</p>
+  </>);
+}
