@@ -5,7 +5,7 @@ import puppeteer from "puppeteer-core";
 import fs from "fs";
 
 const BASE = "http://localhost:5000";
-const OUT = "phase4/screenshots";
+const OUT = path.join(HERE, "screenshots");
 fs.mkdirSync(OUT, { recursive: true });
 
 const browser = await puppeteer.launch({

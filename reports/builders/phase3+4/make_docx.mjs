@@ -5,13 +5,17 @@
 // Figures: charts_phase3/ (EDA) and phase4/screenshots/ (live dashboard).
 import * as fs from "fs";
 import * as path from "path";
+import { fileURLToPath } from "url";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");  // repo root
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
 import * as docx from "docx";
 
 const TEAL = "2E4057", INK = "1a1a1a", GREY = "666666", LIGHT = "EEF2F7", ACCENT = "E69F00";
-const EDA = "charts_phase3";
-const SHOTS = "phase4/screenshots";
+const EDA = path.join(ROOT, "charts_phase3");
+const SHOTS = path.join(ROOT, "reports/builders/phase4/screenshots");
 
-const S = JSON.parse(fs.readFileSync("data/phase3_summary.json", "utf8"));
+const S = JSON.parse(fs.readFileSync(path.join(ROOT, "data/phase3_summary.json"), "utf8"));
 const pngSize = (file) => {
   const b = fs.readFileSync(file);
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
@@ -24,7 +28,7 @@ const children = [];
 // two-pass ToC support: page numbers are extracted from the built PDF and
 // stored in phase3+4/pages.json; pass 1 renders "—", pass 2 fills them in.
 let PAGES = { toc: {}, figs: {} };
-try { PAGES = JSON.parse(fs.readFileSync("phase3+4/pages.json", "utf8")); } catch {}
+try { PAGES = JSON.parse(fs.readFileSync(path.join(HERE, "pages.json"), "utf8")); } catch {}
 
 const p = (text, opts = {}) => new docx.Paragraph({
   children: [new docx.TextRun({ text, font: "Cambria", size: 22, color: INK, ...opts })],
@@ -710,5 +714,5 @@ const doc = new docx.Document({
 });
 
 const buf = await docx.Packer.toBuffer(doc);
-fs.writeFileSync("phase3+4/PHASE3-4_REPORT.docx", buf);
+fs.writeFileSync(path.join(HERE, "PHASE3-4_REPORT.docx"), buf);
 console.log("PHASE3-4_REPORT.docx written:", buf.length, "bytes,", figN, "figures,", tabN, "tables");

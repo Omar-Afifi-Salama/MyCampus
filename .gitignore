@@ -58,3 +58,13 @@ dashboard/dist/
 !reports/**/*.pdf
 !reports/**/*.docx
 !reports/**/images/
+
+# ---- builders: outputs + symlinks (the built copies live in reports/phaseX) ----
+reports/builders/**/node_modules
+reports/builders/**/PHASE*.docx
+reports/builders/**/PHASE*.pdf
+reports/builders/**/PHASE*.html
+reports/builders/phase4/screenshots/
+reports/builders/phase2/data/
+reports/builders/phase2/diagram.pdf
+AMS1910_Phase3_Group1.zip

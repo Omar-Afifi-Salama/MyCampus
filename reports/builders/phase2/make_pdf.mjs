@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-core'
 import fs from 'fs'
 // Phase-2 report -> PDF, same approach as frontend-preview/impdf.mjs (md -> HTML -> Chrome print).
 // Differences: reads PHASE2_REPORT.md, and ```mermaid blocks are replaced by the rendered diagram.png.
-const ROOT = '/home/omar/Coding/real-projects/data-science-project/phase2'
+const ROOT = '/home/omar/Coding/real-projects/data-science-project/reports/builders/phase2'
 const md = fs.readFileSync(`${ROOT}/PHASE2_REPORT.md`, 'utf8')
 // minimal md->html for our own subset (heading/tables/lists/images/hr/bold/code block)
 let h = md

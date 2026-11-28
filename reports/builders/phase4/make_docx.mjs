@@ -4,10 +4,14 @@
 // Chart images: phase4/screenshots/ (produced by shoot.mjs, one PNG per chart).
 import * as fs from "fs";
 import * as path from "path";
+import { fileURLToPath } from "url";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");  // repo root
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
 import * as docx from "docx";
 
 const TEAL = "0F6E6E", INK = "1a1a1a", GREY = "666666", LIGHT = "E8F1F1";
-const SHOTS = "phase4/screenshots";
+const SHOTS = path.join(HERE, "screenshots");
 
 const pngSize = (file) => {
   const b = fs.readFileSync(file);
@@ -445,5 +449,5 @@ const doc = new docx.Document({
 });
 
 const buf = await docx.Packer.toBuffer(doc);
-fs.writeFileSync("phase4/PHASE4_REPORT.docx", buf);
+fs.writeFileSync(path.join(HERE, "PHASE4_REPORT.docx"), buf);
 console.log("PHASE4_REPORT.docx written:", buf.length, "bytes,", figN, "figures,", tabN, "tables");

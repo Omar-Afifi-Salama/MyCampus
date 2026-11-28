@@ -4,9 +4,13 @@
 // intentionally unlike the Phase-2 report look.
 import * as fs from "fs";
 import * as path from "path";
+import { fileURLToPath } from "url";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");  // repo root
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
 import * as docx from "docx";
 
-const S = JSON.parse(fs.readFileSync("data/phase3_summary.json", "utf8"));
+const S = JSON.parse(fs.readFileSync(path.join(ROOT, "data/phase3_summary.json"), "utf8"));
 const CLN = JSON.parse(fs.readFileSync("data/cleaning_report.json", "utf8"));
 const { B, C, D, E, U, T, Sg } = { B: S.B, C: S.C, D: S.D, E: S.E, U: S.U, T: S.T, Sg: S.S };
 const G = S.G;
@@ -16,7 +20,7 @@ const r2 = (x) => (x === null || x === undefined) ? "—" : Number(x).toFixed(2)
 const r1 = (x) => (x === null || x === undefined) ? "—" : Number(x).toFixed(1);
 const r0 = (x) => (x === null || x === undefined) ? "—" : String(Math.round(x));
 const pc = (x) => (x === null || x === undefined) ? "—" : Number(x).toFixed(2) + "%";
-const FIGDIR = "charts_phase3";
+const FIGDIR = path.join(ROOT, "charts_phase3");
 const FIGSIZE = { // inches used at render time (w, h)
   "B2_score_histogram": [7, 4], "U8_current_standing_hist": [7, 4],
   "U4_mnar_staircase": [7, 4], "U4_mnar_inflation": [5.6, 4],
@@ -537,5 +541,5 @@ const doc = new docx.Document({
 });
 
 const buf = await docx.Packer.toBuffer(doc);
-fs.writeFileSync("phase3/PHASE3_REPORT.docx", buf);
+fs.writeFileSync(path.join(HERE, "PHASE3_REPORT.docx"), buf);
 console.log("PHASE3_REPORT.docx written:", buf.length, "bytes,", figN, "figures,", tabN, "tables");
