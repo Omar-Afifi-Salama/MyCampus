@@ -1,39 +1,52 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useData, Fig, Tiles, Tile, Logo, NAVY, BLUE, ORG, GREY, LIGHT, PURPLE } from "./ui";
 import type { CollegeData, ModuleDetail } from "./types";
 
 export function CShell({ page, children }: { page: string; children: React.ReactNode }) {
+  const nav = useNavigate();
   return (<>
     <header><Link to="/college"><Logo /></Link>
-      <button className="chip"><span className="av">ED</span><b>EDIN · College</b></button></header>
+      <button className="chip" onClick={() => document.getElementById("panel")?.classList.toggle("hide")}>
+        <span className="av">ED</span><b>EDIN · College</b></button></header>
     <nav>{[["home", "/college", "Home"], ["modules", "/college/modules", "Modules"],
            ["equity", "/college/equity", "Equity"], ["trends", "/college/trends", "Trends"]]
       .map(([k, to, t]) => <Link key={k} to={to} className={page === k ? "on" : ""}>{t}</Link>)}</nav>
+    <div id="panel" className="card hide"><h2>College view</h2><dl>
+      <dt>Access</dt><dd>Institution-wide (no sign-in)</dd>
+      <dt>Covers</dt><dd>All 40 modules · 5 terms · 2,000 students</dd>
+      <dt>Data</dt><dd>The cleaned layer, frozen at week 8</dd></dl>
+      <button className="btn" onClick={() => nav("/")}>Exit to landing</button></div>
     <main>{children}</main>
   </>);
 }
 
 export function CHome() {
   const c = useData<CollegeData>("college.json");
+  const nav = useNavigate();
   if (!c) return <p className="muted">Loading the campus picture…</p>;
   const h = c.home;
   return (<>
     <h1>Campus overview</h1>
     <p className="muted">Completed terms 2024A–2025B plus the live 2026A snapshot, frozen at week {h.week}.</p>
     <Tiles>
-      <Tile span="Students this term" b={h.students_now} small={`in ${h.courses_now} courses`} />
-      <Tile span="Pass-any rate" b={`${h.pass_pct}%`} small="pass + distinction, completed terms" />
-      <Tile span="Withdrawn" b={`${h.withdrawn_pct}%`} small="of completed enrollments" />
-      <Tile span="Campus attendance" b={`${h.attendance_rate}%`} small="present or late, all terms" />
+      <Tile span="Students this term" b={h.students_now} small={`in ${h.courses_now} courses — click for modules`} onClick={() => nav("/college/modules")} />
+      <Tile span="Pass-any rate" b={`${h.pass_pct}%`} small="pass + distinction — click for the term trend" onClick={() => nav("/college/trends")} />
+      <Tile span="Withdrawn" b={`${h.withdrawn_pct}%`} small="of completed — click for when they quit" onClick={() => nav("/college/trends")} />
+      <Tile span="Campus attendance" b={`${h.attendance_rate}%`} small="present or late — click for the trend" onClick={() => nav("/college/trends")} />
     </Tiles>
     <h2 style={{ marginTop: 24 }}>Needs the college's attention</h2>
-    {h.alerts.map((a, i) => <div key={i} className={`alert ${a.level}`}><b>{a.kind}</b>{a.text}</div>)}
+    {h.alerts.map((a, i) => (
+      a.kind === "Module watch"
+        ? <button key={i} className={`alert ${a.level}`} style={{ textAlign: "left", cursor: "pointer" }}
+            onClick={() => (window.location.hash = `#/college/modules/${a.text.slice(0, 6)}`)}>
+            <b>{a.kind}</b>{a.text}</button>
+        : <div key={i} className={`alert ${a.level}`}><b>{a.kind}</b>{a.text}</div>))}
     <Tiles>
       <div className="card stat"><span>Final results so far</span>
         {Object.entries(h.results).map(([k, v]) => <p key={k} style={{ margin: "2px 0" }}><b>{v}</b> {k}</p>)}
       </div>
-      <Tile span="Recorded scores" b={h.n_submissions.toLocaleString("en-US")} small={`${h.missing_pct}% of submission scores are missing (MNAR)`} />
+      <Tile span="Recorded scores" b={h.n_submissions.toLocaleString("en-US")} small={`${h.missing_pct}% of submission scores are missing (MNAR)`} onClick={() => nav("/college/trends")} />
     </Tiles>
     <p className="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>
   </>);

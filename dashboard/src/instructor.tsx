@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, useDataMany, Fig, Tiles, Tile, Logo, pic, NAVY, BLUE, ORG, GREY, LIGHT } from "./ui";
+import { useData, useDataMany, Fig, Tiles, Tile, Logo, HistChart, pic, NAVY, BLUE, ORG, GREY, LIGHT } from "./ui";
 import type { Offering, InstructorData } from "./types";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
@@ -14,7 +14,8 @@ export function Shell({ page, children }: { page: string; children: React.ReactN
     ["needs", `/i/${iid}/needs`, "Needs attention"], ["history", `/i/${iid}/history`, "Teaching history"]];
   return (<>
     <header><Link to={`/i/${iid}`}><Logo /></Link>
-      <button className="chip"><span className="av">{ini}</span><b>{inst.name}</b></button></header>
+      <button className="chip" onClick={() => document.getElementById("panel")?.classList.toggle("hide")}>
+        <span className="av">{ini}</span><b>{inst.name}</b></button></header>
     <nav>{L.map(([k, to, t]) => <Link key={k} to={to} className={page === k ? "on" : ""}>{t}</Link>)}</nav>
     <div id="panel" className="card hide"><h2>Your profile</h2><dl>
       <dt>Full name</dt><dd>{inst.name}</dd><dt>Instructor ID</dt><dd>{inst.instructor_id}</dd>
@@ -88,6 +89,7 @@ export function ICourse() {
 
 function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
   const [openList, setOpenList] = useState<string | null>(null);
+  const [openItem, setOpenItem] = useState<string | null>(null);
   if (!off) return <p className="muted">Loading course…</p>;
   const cs = off.class_stats;
   const done = off.items.filter((i) => i.done && i.stats);
@@ -108,18 +110,25 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
     abs: ["Absent 25% or more", a25],
     risk: ["Below the risk line", atrisk],
   };
+  const itemLists: Record<string, [string, typeof off.items]> = {
+    w: ["Grading structure", off.items],
+    done: ["Assessments done", off.items.filter((i) => i.done)],
+    up: ["Upcoming (next 2 weeks)", up],
+  };
+  const openIsItems = openList != null && openList in itemLists;
+  const openItemData = openItem ? off.items.find((i) => i.id === openItem) : null;
   return (<>
     <div className="card"><h1 style={{ margin: 0 }}>{off.title}</h1>
       <p className="muted" style={{ margin: "4px 0 0" }}>{off.module_code} · {off.term}{off.is_current ? ` · week ${off.week}` : " · past term"}{off.withdrawn ? ` · ${off.withdrawn} withdrew` : ""}</p></div>
     <Tiles>
-      <Tile span="Students in class" b={off.active} small="click to list them" onClick={() => setOpenList(openList === "stu" ? null : "stu")} />
-      <Tile span="Course weight graded" b={`${off.items.filter((i) => i.done).reduce((s, i) => s + i.weight, 0)} / 100%`} small="so far" />
-      <Tile span="Assessments done" b={`Quizzes ${off.items.filter((i) => i.type === "quiz" && i.done).length} of ${off.items.filter((i) => i.type === "quiz").length}`} small={`Assignments ${off.items.filter((i) => i.type === "assignment" && i.done).length} of ${off.items.filter((i) => i.type === "assignment").length}`} />
-      <Tile span="Upcoming (next 2 weeks)" b={up.length} small="not yet graded" />
-      <Tile span="Class average" b={cs && cs.mean != null ? cs.mean + "%" : "—"} small={cs ? `${below.length} below average — click to list` : ""} onClick={() => setOpenList(openList === "avg" ? null : "avg")} />
-      <Tile span="Absent 25% or more" b={a25.length} small="students — click to list" onClick={() => setOpenList(openList === "abs" ? null : "abs")} />
+      <Tile span="Students in class" b={off.active} small="click to list them" onClick={() => { setOpenList(openList === "stu" ? null : "stu"); setOpenItem(null); }} />
+      <Tile span="Course weight graded" b={`${off.items.filter((i) => i.done).reduce((s, i) => s + i.weight, 0)} / 100%`} small="so far — click for the structure" onClick={() => { setOpenList(openList === "w" ? null : "w"); setOpenItem(null); }} />
+      <Tile span="Assessments done" b={`Quizzes ${off.items.filter((i) => i.type === "quiz" && i.done).length} of ${off.items.filter((i) => i.type === "quiz").length}`} small={`Assignments ${off.items.filter((i) => i.type === "assignment" && i.done).length} of ${off.items.filter((i) => i.type === "assignment").length} — click to list`} onClick={() => { setOpenList(openList === "done" ? null : "done"); setOpenItem(null); }} />
+      <Tile span="Upcoming (next 2 weeks)" b={up.length} small="not yet graded — click to list" onClick={() => { setOpenList(openList === "up" ? null : "up"); setOpenItem(null); }} />
+      <Tile span="Class average" b={cs && cs.mean != null ? cs.mean + "%" : "—"} small={cs ? `${below.length} below average — click to list` : ""} onClick={() => { setOpenList(openList === "avg" ? null : "avg"); setOpenItem(null); }} />
+      <Tile span="Absent 25% or more" b={a25.length} small="students — click to list" onClick={() => { setOpenList(openList === "abs" ? null : "abs"); setOpenItem(null); }} />
     </Tiles>
-    {openList && lists[openList] && (
+    {openList && !openIsItems && lists[openList] && (
       <div className="card"><h2>{lists[openList][0]} ({lists[openList][1].length})</h2>
         <div style={{ overflowX: "auto" }}><table>
           <thead><tr><th>Name</th><th>ID</th><th>Standing</th><th>Absent</th></tr></thead>
@@ -130,6 +139,23 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
           </tbody></table>
           {lists[openList][1].length > 50 && <p className="muted">First 50 of {lists[openList][1].length} shown — use the CSV export in the full app for the rest.</p>}
         </div></div>)}
+    {openList && openIsItems && itemLists[openList] && (
+      <div className="card"><h2>{itemLists[openList][0]} ({itemLists[openList][1].length})</h2>
+        <div style={{ overflowX: "auto" }}><table>
+          <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Graded</th><th>Not submitted</th><th>Mean</th><th>Median</th></tr></thead>
+          <tbody>{itemLists[openList][1].map((i) => (
+            <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
+              <td>{i.type} {i.no ?? ""}</td><td>{i.weight}%</td><td>week {i.week}</td>
+              <td>{i.graded}</td><td>{i.missing ?? "—"}</td>
+              <td>{i.stats ? `${i.stats.mean}%` : "—"}</td><td>{i.stats ? `${i.stats.median}%` : "—"}</td></tr>))}
+          </tbody></table></div>
+        <p className="muted">Click an assessment to see how the class did on it.</p>
+        {openItemData && openItemData.stats && (
+          <div style={{ marginTop: 12 }}><h2>{openItemData.type} {openItemData.no ?? ""}</h2>
+            <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.stats.mean} label="Mean" /></div>
+            <p className="cm">n = {openItemData.stats.n}, mean {openItemData.stats.mean}%, median {openItemData.stats.median}%, SD {openItemData.stats.sd}, range {openItemData.stats.min}–{openItemData.stats.max}, middle half {openItemData.stats.q1}–{openItemData.stats.q3}. {openItemData.below50} students scored under 50%{openItemData.missing ? ` and ${openItemData.missing} did not submit` : ""}. {openItemData.stats.median! < 60 ? "The median is low: check whether the assessment was too hard or the topic needs re-teaching." : "The class did well on this item."}</p>
+          </div>)}
+      </div>)}
     <div className="two">
       <Fig title="Grade distribution of the class" type="bar"
         capn={cs && cs.mean != null ? `Class average ${cs.mean}% (median ${cs.median}%): ${Math.abs((cs.mean ?? 0) - (cs.median ?? 0)) < 2 ? "a fairly symmetric spread" : (cs.mean ?? 0) > (cs.median ?? 0) ? "a longer tail of low scores" : "a longer tail of high scores"}. ${below.length} of ${off.roster.length} students are below the average and ${atrisk.length} are under ${cs.risk}%.` : "No grades yet."}
