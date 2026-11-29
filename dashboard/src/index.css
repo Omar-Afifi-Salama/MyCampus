@@ -35,3 +35,19 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;bord
 .tgt:hover,.tgt.on{border-color:var(--navy)!important}
 .tiles .card span{display:block}.tiles .card b{margin:10px 0 6px;line-height:1.15}.stat{padding:22px 24px}.stat span{color:var(--mute);font-weight:600}.stat b{display:block;font-size:34px;color:var(--navy)}.stat small{color:var(--mute)}
 dl,dt,dd{margin:0}dd{margin-bottom:8px}
+th.sortable{cursor:pointer;user-select:none;white-space:nowrap}th.sortable:hover{color:var(--blue)}
+
+/* ---- mobile: single column, scrollable tables, compact chrome ---- */
+@media (max-width: 760px){
+  header{padding:10px 14px}header img{height:36px}
+  nav{padding:0 10px;overflow-x:auto;-webkit-overflow-scrolling:touch}nav a{padding:11px 12px;font-size:14px;white-space:nowrap}
+  main{margin:14px auto;padding:0 12px}
+  .grid,.two,.tiles,.roles{grid-template-columns:1fr !important}
+  .card{padding:14px}
+  .stat{padding:16px 18px}.stat b{font-size:26px}
+  .cv{height:220px}
+  table{font-size:13px}th,td{padding:6px 6px}
+  #panel{right:10px;top:60px;width:calc(100% - 20px);max-width:320px}
+  .landing .card{min-width:0;width:min(92vw,340px)}
+  input{max-width:100%}
+}

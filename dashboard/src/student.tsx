@@ -86,6 +86,8 @@ export function CoursePage() {
   const me = useData<StudentData>(`students/index/${sid}.json`);
   const off = useData<import("./types").Offering>(`offerings/${oid}.json`);
   const [target, setTarget] = useState<number | null>(null);
+  const [openTile, setOpenTile] = useState<string | null>(null);
+  const [openItem, setOpenItem] = useState<string | null>(null);
   if (!me || !off) return <p className="muted">Loading course…</p>;
   const course = me.courses.find((c) => c.offering_id === oid);
   const att = (me.course_detail.find((d) => d.offering_id === oid) || { attendance: {} as import("./types").Attendance }).attendance;
@@ -102,16 +104,50 @@ export function CoursePage() {
   const need = (tgt: number) => rest > 0
     ? Math.ceil(((tgt - (st || 0) * gradedWeight / 100) / rest) * 100) : null;
   const weekly = att.weekly || {};
+  // the tile detail panels (ported from the Flask prototype)
+  const tileLists: Record<string, string> = {
+    all: "Full grading structure", graded: "Your graded items",
+    quiz: "Quizzes", assignment: "Assignments",
+  };
+  const tileItems = openTile === "graded" ? gi
+    : openTile && openTile !== "all" ? items.filter((i) => i.type === openTile) : items;
+  const verdict = (i: (typeof items)[number]) => {
+    const m = i.stats ? i.stats.median : null;
+    if (!i.my || i.my.pct == null) return "You have no grade for this item yet.";
+    if (m == null) return `Your ${i.my.pct}% against class data.`;
+    if (m < 60) return `This was hard for everyone: the class median was ${m}%. Your ${i.my.pct}% ${i.my.pct >= m ? "beat" : "was close to"} it.`;
+    return i.my.pct < m
+      ? `The class did well here (median ${m}%) and you scored ${i.my.pct}%, so this one is on your own prep. Review it.`
+      : `You scored ${i.my.pct}%, at or above the class median of ${m}%.`;
+  };
+  const openItemData = openItem ? items.find((i) => i.id === openItem) : null;
   return (<>
     <p><Link to={`/s/${sid}/courses`}>← My courses</Link></p>
     <div className="card"><h1 style={{ margin: 0 }}>{off.title}</h1>
       <p className="muted" style={{ margin: "4px 0 0" }}>{off.module_code} · {off.term} · {off.instructor}{off.is_current ? ` · week ${off.week}` : " · past term"}</p></div>
     <Tiles>
-      <Tile span="Grade so far" b={`${((st || 0) * gradedWeight / 100).toFixed(1)} / ${gradedWeight}%`} small="of 100% total weight" />
-      <Tile span="Performance on graded work" b={`${st ?? "—"}%`} small={`of the ${gradedWeight}% graded`} />
-      <Tile span="Quizzes done" b={`${items.filter((i) => i.type === "quiz" && i.my).length} of ${items.filter((i) => i.type === "quiz").length}`} />
-      <Tile span="Assignments done" b={`${items.filter((i) => i.type === "assignment" && i.my).length} of ${items.filter((i) => i.type === "assignment").length}`} />
+      <Tile span="Grade so far" b={`${((st || 0) * gradedWeight / 100).toFixed(1)} / ${gradedWeight}%`} small="of 100% total weight — click for the full structure" onClick={() => { setOpenTile(openTile === "all" ? null : "all"); setOpenItem(null); }} />
+      <Tile span="Performance on graded work" b={`${st ?? "—"}%`} small={`of the ${gradedWeight}% graded — click to list`} onClick={() => { setOpenTile(openTile === "graded" ? null : "graded"); setOpenItem(null); }} />
+      <Tile span="Quizzes done" b={`${items.filter((i) => i.type === "quiz" && i.my).length} of ${items.filter((i) => i.type === "quiz").length}`} small="click to list" onClick={() => { setOpenTile(openTile === "quiz" ? null : "quiz"); setOpenItem(null); }} />
+      <Tile span="Assignments done" b={`${items.filter((i) => i.type === "assignment" && i.my).length} of ${items.filter((i) => i.type === "assignment").length}`} small="click to list" onClick={() => { setOpenTile(openTile === "assignment" ? null : "assignment"); setOpenItem(null); }} />
     </Tiles>
+    {openTile && (
+      <div className="card"><h2>{tileLists[openTile]}</h2>
+        <div style={{ overflowX: "auto" }}><table>
+          <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Your score</th><th>Class median</th><th>Status</th></tr></thead>
+          <tbody>{tileItems.map((i) => (
+            <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
+              <td>{i.type} {i.no ?? ""}</td><td>{i.weight}%</td><td>week {i.week}</td>
+              <td>{i.my ? `${i.my.pct}%` : "—"}</td>
+              <td>{i.stats ? `${i.stats.median}%` : "—"}</td>
+              <td>{i.my ? "graded" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
+          </tbody></table></div>
+        <p className="muted">Click an item to see how the class did on it.</p>
+        {openItemData && (
+          <div style={{ marginTop: 12 }}><h2>{openItemData.type} {openItemData.no ?? ""}</h2>
+            <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.my?.pct ?? null} /></div>
+            <p className="cm">{verdict(openItemData)}</p></div>)}
+      </div>)}
     {ab != null && ab >= 20 && (
       <div className={`banner ${ab >= 25 ? "danger" : "warn"}`}>
         {ab >= 25 ? "Attendance warning: " : "Attendance notice: "}{ab}% absent.{" "}

@@ -147,12 +147,18 @@ export function StudentLogin() {
   const nav = useNavigate();
   const [err, setErr] = useState("");
   const idx = useData<{ id: string; name: string }[]>("students/index.json");
-  const go = () => {
-    const el = document.getElementById("sid") as HTMLInputElement | null;
-    const v = (el ? el.value : "").trim().toUpperCase();
+  const go = (id?: string) => {
+    const v = id
+      ?? ((document.getElementById("sid") as HTMLInputElement | null)?.value ?? "").trim().toUpperCase();
     const found = idx && idx.find((s) => s.id === v);
     if (found) nav(`/s/${v}`);
     else setErr("We couldn't find that student ID. Check it and try again.");
+  };
+  const surprise = () => {
+    if (!idx || !idx.length) return;
+    const pick = idx[Math.floor(Math.random() * idx.length)];
+    (document.getElementById("sid") as HTMLInputElement | null)!.value = pick.id;
+    go(pick.id);
   };
   return (
     <div className="landing"><div className="card" style={{ textAlign: "left", minWidth: 300 }}>
@@ -160,7 +166,8 @@ export function StudentLogin() {
       <label htmlFor="sid">Student ID</label><br />
       <input id="sid" placeholder="e.g. S0001" autoFocus onKeyDown={(e) => e.key === "Enter" && go()} />
       <p className="muted" role="alert">{err || " "}</p>
-      <button className="btn" id="go" onClick={go}>Sign in</button>{" "}
+      <button className="btn" id="go" onClick={() => go()}>Sign in</button>{" "}
+      <button className="btn" style={{ background: GREEN }} onClick={surprise}>🎲 Surprise me</button>{" "}
       <button className="btn" style={{ background: "#5f6368" }} onClick={() => nav("/")}>Back</button>
     </div></div>
   );
@@ -170,12 +177,18 @@ export function InstructorLogin() {
   const nav = useNavigate();
   const [err, setErr] = useState("");
   const idx = useData<{ id: string; name: string }[]>("instructors/index.json");
-  const go = () => {
-    const el = document.getElementById("iid") as HTMLInputElement | null;
-    const v = (el ? el.value : "").trim();
+  const go = (id?: string) => {
+    const v = id
+      ?? ((document.getElementById("iid") as HTMLInputElement | null)?.value ?? "").trim();
     const found = idx && idx.find((s) => s.id === v);
     if (found) nav(`/i/${v}`);
     else setErr("We couldn't find that instructor ID. Check it and try again.");
+  };
+  const surprise = () => {
+    if (!idx || !idx.length) return;
+    const pick = idx[Math.floor(Math.random() * idx.length)];
+    (document.getElementById("iid") as HTMLInputElement | null)!.value = pick.id;
+    go(pick.id);
   };
   return (
     <div className="landing"><div className="card" style={{ textAlign: "left", minWidth: 300 }}>
@@ -183,7 +196,8 @@ export function InstructorLogin() {
       <label htmlFor="iid">Instructor ID</label><br />
       <input id="iid" placeholder="e.g. I01" autoFocus onKeyDown={(e) => e.key === "Enter" && go()} />
       <p className="muted" role="alert">{err || " "}</p>
-      <button className="btn" onClick={go}>Sign in</button>{" "}
+      <button className="btn" onClick={() => go()}>Sign in</button>{" "}
+      <button className="btn" style={{ background: GREEN }} onClick={surprise}>🎲 Surprise me</button>{" "}
       <button className="btn" style={{ background: "#5f6368" }} onClick={() => nav("/")}>Back</button>
     </div></div>
   );

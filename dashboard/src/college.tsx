@@ -42,8 +42,18 @@ export function CHome() {
 export function CModules() {
   const c = useData<CollegeData>("college.json");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "pass_any_pct", dir: -1 });
   if (!c) return <p className="muted">Loading…</p>;
-  const L = c.modules.filter((m) => (m.code + " " + m.title).toLowerCase().includes(q.toLowerCase()));
+  const clickSort = (key: string) =>
+    setSort((s) => (s.key === key ? { key, dir: (s.dir === 1 ? -1 : 1) } : { key, dir: key === "code" ? 1 : -1 }));
+  const val = (m: import("./types").ModuleRow, k: string) =>
+    k === "code" ? m.code : (m[k as keyof import("./types").ModuleRow] as number ?? -1);
+  const L0 = c.modules.filter((m) => (m.code + " " + m.title).toLowerCase().includes(q.toLowerCase()));
+  const L = [...L0].sort((a, b) => {
+    const va = val(a, sort.key), vb = val(b, sort.key);
+    if (typeof va === "string") return String(va).localeCompare(String(vb)) * sort.dir;
+    return ((va as number) - (vb as number)) * sort.dir;
+  });
   const hardest = [...c.modules].filter((x) => x.mean_score != null).sort((a, b) => a.mean_score! - b.mean_score!).slice(0, 5);
   const easiest = [...c.modules].filter((x) => x.mean_score != null).sort((a, b) => b.mean_score! - a.mean_score!).slice(0, 5);
   const exportCsv = () => {
@@ -63,7 +73,14 @@ export function CModules() {
         <button className="btn" onClick={exportCsv}>Export (CSV)</button>
       </div>
       <div style={{ overflowX: "auto" }}><table>
-        <thead><tr><th>Module</th><th>Title</th><th>Enrolled</th><th>Pass-any</th><th>Failed</th><th>Withdrawn</th><th>Mean score</th><th>Watch</th></tr></thead>
+        <thead><tr>
+          {([["code", "Module"], ["title", "Title"], ["n", "Enrolled"], ["pass_any_pct", "Pass-any"],
+             ["fail_pct", "Failed"], ["withdrawn_pct", "Withdrawn"], ["mean_score", "Mean score"]] as [string, string][])
+            .map(([k, label]) => (
+              <th key={k} className="sortable" onClick={() => clickSort(k)}>
+                {label}{sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+              </th>))}
+          <th>Watch</th></tr></thead>
         <tbody>{L.map((m) => (
           <tr key={m.code} onClick={() => (window.location.hash = `#/college/modules/${m.code}`)}>
             <td><Link to={`/college/modules/${m.code}`}>{m.code}</Link></td><td>{m.title}</td><td>{m.n}</td>

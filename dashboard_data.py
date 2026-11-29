@@ -443,19 +443,20 @@ def emit_college():
         attendance_rate=w(att_rate, 1), missing_pct=w(mnar / subs * 100, 1),
         n_submissions=subs, results={k: int(x) for k, x in mix.items()},
         module_watch=watch, alerts=alerts)
-    # modules table
+    # modules table — fetchall() IMMEDIATELY (db.execute returns the connection;
+    # any later execute replaces the pending result set with an empty one)
     mod_rows = db.execute(f"""
         SELECT m.module_code, m.title, COUNT(*) AS n,
                SUM(CASE WHEN e.final_result IN ('Pass','Distinction') THEN 1 ELSE 0 END) AS pa,
                SUM(CASE WHEN e.final_result = 'Fail' THEN 1 ELSE 0 END) AS f,
                SUM(CASE WHEN e.final_result = 'Withdrawn' THEN 1 ELSE 0 END) AS wd
         FROM enrollments e JOIN offer_meta m USING(offering_id)
-        WHERE e.final_result IS NOT NULL GROUP BY 1, 2 ORDER BY 1""")
+        WHERE e.final_result IS NOT NULL GROUP BY 1, 2 ORDER BY 1""").fetchall()
     avg_by_mod = dict(db.execute("""
         SELECT o.module_code, AVG(g.pct) FROM graded g JOIN assessments a USING(assessment_id)
         JOIN course_offerings o ON g.offering_id = o.offering_id GROUP BY 1""").fetchall())
     modules = []
-    for mc, title, n, pa, f_, wd_ in mod_rows.fetchall():
+    for mc, title, n, pa, f_, wd_ in mod_rows:
         n_i = int(n)
         modules.append(dict(code=mc, title=title, n=n_i,
             pass_any_pct=w(pa / n_i * 100, 1) if n_i >= N_SMALL else None,
