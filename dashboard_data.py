@@ -658,6 +658,7 @@ def emit_phase4_extras():
         s = _stats(offs)
         graded_pct = w(100.0 * (graded_w.get(off, 0) or 0) / (total_w.get(off, 1) or 1), 1)
         comp.append(dict(offering_id=off, code=mc, title=title, term=tname, students=len(offs),
+            instructor_id=meta[off][6] if off in meta else None,
             avg=s["mean"], median=s["median"], sd=s["sd"],
             pass50=w(100.0 * sum(1 for x in offs if x >= PASS_LINE) / len(offs), 1),
             below50=w(100.0 * sum(1 for x in offs if x < PASS_LINE) / len(offs), 1),
@@ -743,10 +744,78 @@ def emit_phase4_extras():
     c["attention"] = attention
     c["workload"] = workload
     c["instructors"] = ins_perf
-    c["college_avg"] = c["home"]["pass_pct"]
+    c["college_avg"] = w(sum(vals) / len(vals), 1) if vals else None
     c["pass_line"] = PASS_LINE
     jdump(c, "college.json")
     print("phase4 extras: %d course rows, %d instructor rows" % (len(comp), len(ins_perf)))
+
+
+
+# ---------------------------------------------------------------- course materials
+
+def _lorem_pdf(path, title, n_pages=3):
+    """Minimal multi-page PDF with lorem-ipsum text (raw PDF syntax, no deps)."""
+    import textwrap
+    lorem = ("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
+             "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
+             "quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
+             "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse "
+             "cillum dolore eu fugiat nulla pariatur. ")
+    paras = []
+    for p in range(n_pages):
+        body = "\n".join(textwrap.wrap((lorem * 3) + f"\n\nSection {p + 1}: course reading notes and key takeaways.", width=88))
+        paras.append(body)
+    objs = []
+    def add(s):
+        objs.append(s)
+        return len(objs)
+    kids = []
+    pages_obj = None
+    font_obj = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>")
+    for p, body in enumerate(paras):
+        stream = f"BT /F1 11 Tf 72 720 Td\n{body}\nET"
+        content = add(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        kids.append(None)
+        objs.append("PAGE_PLACEHOLDER")
+    pages_idx = add("PAGES_PLACEHOLDER")
+    # resolve page objects
+    page_ids = []
+    for p, body in enumerate(paras):
+        stream = f"BT /F1 11 Tf 72 720 Td\n{body}\nET"
+        content = add(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        page_id = add(f"<< /Type /Page /Parent {pages_idx} 0 R /MediaBox [0 0 612 792] "
+                      f"/Resources << /Font << /F1 {font_obj} 0 R >> >> /Contents {content} 0 R >>")
+        page_ids.append(page_id)
+    kids_str = " ".join(f"{pid} 0 R" for pid in page_ids)
+    objs[pages_idx - 1] = f"<< /Type /Pages /Kids [{kids_str}] /Count {len(page_ids)} >>"
+    catalog = add(f"<< /Type /Catalog /Pages {pages_idx} 0 R >>")
+    info = add(f"<< /Title ({title}) /Producer (MyCampus) >>")
+    out = "%PDF-1.4\n"
+    offsets = [0]
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{o}\nendobj\n"
+    xref_at = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n"
+    for off in offsets[1:]:
+        out += f"{off:010d} 00000 n \n"
+    out += (f"trailer\n<< /Size {len(objs) + 1} /Root {catalog} 0 R /Info {info} 0 R >>\n"
+            f"startxref\n{xref_at}\n%%EOF\n")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(out.encode("latin-1"))
+
+
+def emit_materials():
+    """One lorem-ipsum PDF per module (the course Materials tab opens it)."""
+    mods = [r[0] for r in db.execute("SELECT module_code FROM modules ORDER BY 1").fetchall()]
+    n = 0
+    for mc in mods:
+        _lorem_pdf(os.path.join(OUT, "materials", f"{mc}.pdf"),
+                   f"{mc} - course materials pack (lecture notes, reading list, formula sheet)")
+        n += 1
+    jdump(dict(materials=[f"materials/{mc}.pdf" for mc in mods]), "assets.json")
+    print(f"materials: {n} PDFs")
 
 
 if __name__ == "__main__":
@@ -757,5 +826,6 @@ if __name__ == "__main__":
     emit_instructors()
     emit_college()
     emit_phase4_extras()
+    emit_materials()
     n_files = sum(len(f) for _, _, f in os.walk(OUT))
     print(f"wrote {n_files} JSON files into {OUT} ({time.time() - t0:.1f}s)")

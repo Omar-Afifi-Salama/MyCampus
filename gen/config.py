@@ -46,6 +46,7 @@ assert sum(b[2] for b in GRADE_BLUEPRINT) == 100, "blueprint must sum to 100"
 # lower; items due in week 8 (first week after the reading week) score about
 # 4 pts lower. Week 7 has no due items, so submissions never land in week 7.
 WEEK6_DIP = 5
+GRADE_CURVE = 17          # flat curve: lifts every score, campus mean lands near 75
 POST_READING_DIP = 4
 # Truncation: the current term is frozen at the end of week 8 (today).
 

@@ -21,7 +21,7 @@ import csv
 import os
 from datetime import timedelta
 
-from gen.config import CURRENT_WEEK, FROZEN_HEADERS, GRADE_BLUEPRINT, \
+from gen.config import CURRENT_WEEK, FROZEN_HEADERS, GRADE_BLUEPRINT, GRADE_CURVE, \
     POST_READING_DIP, WEEK6_DIP, WEEKS
 from gen.rng import clip, rf, rgauss, rint
 
@@ -84,7 +84,7 @@ def write_submissions(clean_dir, offerings, stats):
                         s["ability"] * 18 + (enr["affinity"] + appraisal) * 8
                         + a["item_jitter"]
                         + off["module"]["difficulty_offset"]   # per-module ±6
-                        - dip + rgauss(0, 7), 0, 100)))
+                        - dip + GRADE_CURVE + rgauss(0, 7), 0, 100)))
                     n_sub += 1
                     enr["scores"].append((a["weight_pct"], score))
                     if not is_current:

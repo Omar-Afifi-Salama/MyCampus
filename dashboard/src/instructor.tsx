@@ -88,8 +88,9 @@ export function ICourse() {
 }
 
 function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
-  const [openList, setOpenList] = useState<string | null>(null);
   const [openItem, setOpenItem] = useState<string | null>(null);
+  const [tab, setTab] = useState<string>("overview");
+  const [stuList, setStuList] = useState<string | null>(null);
   if (!off) return <p className="muted">Loading course…</p>;
   const cs = off.class_stats;
   const done = off.items.filter((i) => i.done && i.stats);
@@ -104,46 +105,34 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
   let cum = 0;
   const cumVals = ws.map((w) => (cum += wk[w], cum));
   const pv = off.previous.filter((p) => p.avg != null);
-  const lists: Record<string, [string, typeof off.roster]> = {
-    stu: ["All students", off.roster],
-    avg: ["Below the class average" + (cs && cs.mean != null ? ` (${cs.mean}%)` : ""), below],
-    abs: ["Absent 25% or more", a25],
-    risk: ["Below the risk line", atrisk],
+  const listKeys: Record<string, string> = {
+    stu: "All students",
+    avg: "Below the class average" + (cs && cs.mean != null ? ` (${cs.mean}%)` : ""),
+    abs: "Absent 25% or more",
+    risk: "Below the risk line",
   };
-  const itemLists: Record<string, [string, typeof off.items]> = {
-    w: ["Grading structure", off.items],
-    done: ["Assessments done", off.items.filter((i) => i.done)],
-    up: ["Upcoming (next 2 weeks)", up],
-  };
-  const openIsItems = openList != null && openList in itemLists;
+  const listRows = (k: string) => (k === "stu" ? off.roster : k === "avg" ? below : k === "abs" ? a25 : atrisk);
   const openItemData = openItem ? off.items.find((i) => i.id === openItem) : null;
   return (<>
     <div className="card"><h1 style={{ margin: 0 }}>{off.title}</h1>
       <p className="muted" style={{ margin: "4px 0 0" }}>{off.module_code} · {off.term}{off.is_current ? ` · week ${off.week}` : " · past term"}{off.withdrawn ? ` · ${off.withdrawn} withdrew` : ""}</p></div>
+    <div className="tabs">
+      {[["overview", "Overview"], ["performance", "Performance details"], ["students", "Students"]]
+        .map(([k, t]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t}</button>)}
+    </div>
+    {tab === "overview" && (<div>
     <Tiles>
-      <Tile span="Students in class" b={off.active} small="click to list them" onClick={() => { setOpenList(openList === "stu" ? null : "stu"); setOpenItem(null); }} />
-      <Tile span="Course weight graded" b={`${off.items.filter((i) => i.done).reduce((s, i) => s + i.weight, 0)} / 100%`} small="so far — click for the structure" onClick={() => { setOpenList(openList === "w" ? null : "w"); setOpenItem(null); }} />
-      <Tile span="Assessments done" b={`Quizzes ${off.items.filter((i) => i.type === "quiz" && i.done).length} of ${off.items.filter((i) => i.type === "quiz").length}`} small={`Assignments ${off.items.filter((i) => i.type === "assignment" && i.done).length} of ${off.items.filter((i) => i.type === "assignment").length} — click to list`} onClick={() => { setOpenList(openList === "done" ? null : "done"); setOpenItem(null); }} />
-      <Tile span="Upcoming (next 2 weeks)" b={up.length} small="not yet graded — click to list" onClick={() => { setOpenList(openList === "up" ? null : "up"); setOpenItem(null); }} />
-      <Tile span="Class average" b={cs && cs.mean != null ? cs.mean + "%" : "—"} small={cs ? `${below.length} below average — click to list` : ""} onClick={() => { setOpenList(openList === "avg" ? null : "avg"); setOpenItem(null); }} />
-      <Tile span="Absent 25% or more" b={a25.length} small="students — click to list" onClick={() => { setOpenList(openList === "abs" ? null : "abs"); setOpenItem(null); }} />
+      <Tile span="Students in class" b={off.active} small={`${off.withdrawn || 0} withdrew`} onClick={() => setTab("students")} />
+      <Tile span="Course weight graded" b={`${off.items.filter((i) => i.done).reduce((s, i) => s + i.weight, 0)} / 100%`} small={cs && cs.graded_pct != null ? `${cs.graded_pct}% of the weight has marks` : "so far"} />
+      <Tile span="Assessments done" b={`Quizzes ${off.items.filter((i) => i.type === "quiz" && i.done).length} of ${off.items.filter((i) => i.type === "quiz").length}`} small={`Assignments ${off.items.filter((i) => i.type === "assignment" && i.done).length} of ${off.items.filter((i) => i.type === "assignment").length}`} />
+      <Tile span="Upcoming (next 2 weeks)" b={up.length} small="not yet graded" />
+      <Tile span="Class average" b={cs && cs.mean != null ? cs.mean + "%" : "—"} small={cs ? `median ${cs.median}% · ${below.length} below average` : ""} onClick={() => setTab("performance")} />
+      <Tile span="Absent 25% or more" b={a25.length} small="students — see the Students tab" onClick={() => setTab("students")} />
     </Tiles>
-    {openList && !openIsItems && lists[openList] && (
-      <div className="card"><h2>{lists[openList][0]} ({lists[openList][1].length})</h2>
-        <div style={{ overflowX: "auto" }}><table>
-          <thead><tr><th>Name</th><th>ID</th><th>Standing</th><th>Absent</th></tr></thead>
-          <tbody>{lists[openList][1].slice(0, 50).map((s: import("./types").RosterRow) => (
-            <tr key={s.id}><td><Link to={`/i/${iid}/course/${off.offering_id}/student/${s.id}`}>{s.name}</Link></td>
-              <td>{s.id}</td><td>{s.standing == null ? "—" : s.standing + "%"}</td>
-              <td>{s.absence == null ? "—" : s.absence.toFixed(0) + "%"}</td></tr>))}
-          </tbody></table>
-          {lists[openList][1].length > 50 && <p className="muted">First 50 of {lists[openList][1].length} shown — use the CSV export in the full app for the rest.</p>}
-        </div></div>)}
-    {openList && openIsItems && itemLists[openList] && (
-      <div className="card"><h2>{itemLists[openList][0]} ({itemLists[openList][1].length})</h2>
+    <div className="card"><h2>Grading structure</h2>
         <div style={{ overflowX: "auto" }}><table>
           <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Graded</th><th>Not submitted</th><th>Mean</th><th>Median</th></tr></thead>
-          <tbody>{itemLists[openList][1].map((i) => (
+          <tbody>{off.items.map((i) => (
             <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
               <td>{i.type} {i.no ?? ""}</td><td>{i.weight}%</td><td>week {i.week}</td>
               <td>{i.graded}</td><td>{i.missing ?? "—"}</td>
@@ -155,8 +144,10 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
             <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.stats.mean} label="Mean" /></div>
             <p className="cm">n = {openItemData.stats.n}, mean {openItemData.stats.mean}%, median {openItemData.stats.median}%, SD {openItemData.stats.sd}, range {openItemData.stats.min}–{openItemData.stats.max}, middle half {openItemData.stats.q1}–{openItemData.stats.q3}. {openItemData.below50} students scored under 50%{openItemData.missing ? ` and ${openItemData.missing} did not submit` : ""}. {openItemData.stats.median! < 60 ? "The median is low: check whether the assessment was too hard or the topic needs re-teaching." : "The class did well on this item."}</p>
           </div>)}
-      </div>)}
-    <div className="two">
+    </div>
+    <p className="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>
+    </div>)}
+    {tab === "performance" && (<div className="two">
       <Fig title="Grade distribution of the class" type="bar"
         capn={cs && cs.mean != null ? `Class average ${cs.mean}% (median ${cs.median}%): ${Math.abs((cs.mean ?? 0) - (cs.median ?? 0)) < 2 ? "a fairly symmetric spread" : (cs.mean ?? 0) > (cs.median ?? 0) ? "a longer tail of low scores" : "a longer tail of high scores"}. ${below.length} of ${off.roster.length} students are below the average and ${atrisk.length} are under ${cs.risk}%.` : "No grades yet."}
         data={{ labels: off.class_hist.map((_, i) => `${i * 10}–${i * 10 + 10}`), datasets: [
@@ -187,8 +178,26 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
           { label: "Late", data: off.sessions.map((s) => (s.total ? (s.late / s.total) * 100 : 0)), backgroundColor: LIGHT },
           { label: "Absent", data: off.sessions.map((s) => (s.total ? (s.absent / s.total) * 100 : 0)), backgroundColor: ORG }] }}
         options={{ scales: { x: { stacked: true, title: { display: true, text: "Session" } }, y: { stacked: true, max: 100, title: { display: true, text: "Students (%)" } } } }} />
-    </div>
-    <p className="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>
+    </div>)}
+    {tab === "students" && (<div>
+      <Tiles>{Object.entries(listKeys).map(([k, label]) => (
+        <Tile key={k} span={label} b={k === "stu" ? off.active : listRows(k).length}
+          small={`click to ${stuList === k ? "hide" : "show"} the list`} onClick={() => setStuList(stuList === k ? null : k)} />))}
+      </Tiles>
+      {stuList && (
+      <div className="card"><h2>{listKeys[stuList]} ({listRows(stuList).length})</h2>
+        <div style={{ overflowX: "auto" }}><table>
+          <thead><tr><th>Name</th><th>ID</th><th>Standing</th><th>Letter</th><th>Rank</th><th>Absent</th></tr></thead>
+          <tbody>{listRows(stuList).slice(0, 50).map((s: import("./types").RosterRow) => (
+            <tr key={s.id}><td><Link to={`/i/${iid}/course/${off.offering_id}/student/${s.id}`}>{s.name}</Link></td>
+              <td>{s.id}</td><td>{s.standing == null ? "—" : s.standing + "%"}</td>
+              <td>{s.letter ?? "—"}</td><td>{s.rank ?? "—"}</td>
+              <td>{s.absence == null ? "—" : s.absence.toFixed(0) + "%"}</td></tr>))}
+          </tbody></table>
+          {listRows(stuList).length > 50 && <p className="muted">First 50 shown — the CSV export in the full app carries the rest.</p>}
+        </div>
+        <p className="muted">Standing is the Phase 2 formula: graded weight only, no missing score is ever filled. Letters: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F &lt; 40.</p></div>)}
+    </div>)}
   </>);
 }
 

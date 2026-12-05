@@ -179,6 +179,7 @@ export interface CollegeData {
   spread: { n: number; mean: number | null; median: number | null; sd: number | null;
     min: number | null; max: number | null };
   course_comparison: { offering_id: string; code: string; title: string; term: string; students: number;
+    instructor_id?: string | null;
     avg: number | null; median: number | null; sd: number | null; pass50: number | null;
     below50: number | null; graded_pct: number | null; pending: number | null }[];
   course_box: { offering: string; code: string; term: string; n: number;

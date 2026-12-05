@@ -180,6 +180,7 @@ export function CEquity() {
 }
 
 export function CInstructors() {
+  const nav = useNavigate();
   const c = useData<CollegeData>("college.json");
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "students", dir: -1 });
   if (!c) return <p className="muted">Loading…</p>;
@@ -196,7 +197,7 @@ export function CInstructors() {
   const collegeAvg = c.college_avg;
   return (<>
     <h1>Instructors</h1>
-    <p className="muted">One row per instructor: courses taught, students, the average of their courses' standings, pass rate at the 50% line, and grading progress. Aggregate, view-only — no individual student records.</p>
+    <p className="muted">One row per instructor: courses taught, students, the average of their courses' standings, pass rate at the 50% line, and grading progress. Aggregate, view-only — no individual student records. Click a row for the instructor's detail view.</p>
     <div className="card"><div style={{ overflowX: "auto" }}><table>
       <thead><tr>
         {([["name", "Instructor"], ["department", "Dept"], ["courses", "Courses"], ["students", "Students"],
@@ -208,7 +209,7 @@ export function CInstructors() {
             </th>))}
       </tr></thead>
       <tbody>{L.map((r) => (
-        <tr key={r.instructor_id}><td>{r.name}</td><td>{r.department}</td><td>{r.courses}</td>
+        <tr key={r.instructor_id} className="click" onClick={() => nav(`/college/instructors/${r.instructor_id}`)}><td><Link to={`/college/instructors/${r.instructor_id}`}>{r.name}</Link></td><td>{r.department}</td><td>{r.courses}</td>
           <td>{r.students.toLocaleString("en-US")}</td><td>{r.avg ?? "—"}%</td><td>{r.pass50 ?? "—"}%</td>
           <td>{r.below50 ?? "—"}%</td><td>{r.sd ?? "—"}</td><td>{r.graded_pct ?? "—"}%</td><td>{r.pending}</td></tr>))}
       </tbody></table></div></div>
@@ -227,6 +228,57 @@ export function CInstructors() {
         options={{ plugins: { legend: { display: false } }, scales: {
           x: { ticks: { maxTicksLimit: 20 }, title: { display: true, text: "Instructor" } },
           y: { min: 0, max: 100, title: { display: true, text: "Graded (%)" } } } }} />
+    </div>
+  </>);
+}
+
+
+export function CInstructor() {
+  const { iid } = useParams();
+  const nav = useNavigate();
+  const c = useData<CollegeData>("college.json");
+  if (!c || !iid) return <p className="muted">Loading…</p>;
+  const me = (c.instructors || []).find((r) => r.instructor_id === iid);
+  const courses = (c.course_comparison || []).filter((r) => r.instructor_id === iid);
+  if (!me) return <p className="muted">Instructor not found.</p>;
+  return (<>
+    <button className="btn" onClick={() => nav("/college/instructors")}>← All instructors</button>
+    <div className="card"><h1 style={{ margin: 0 }}>{me.name}</h1>
+      <p className="muted" style={{ margin: "4px 0 0" }}>{me.department} · {me.courses} courses · aggregate, view-only — no individual student records</p></div>
+    <Tiles>
+      <Tile span="Students" b={me.students.toLocaleString("en-US")} small="across all their course offerings" />
+      <Tile span="Average standing" b={me.avg != null ? me.avg + "%" : "—"} small={`college average ${c.college_avg}%`} />
+      <Tile span="Pass rate (≥ 50%)" b={me.pass50 != null ? me.pass50 + "%" : "—"} small="standings at or above the pass line" />
+      <Tile span="Below 50%" b={me.below50 != null ? me.below50 + "%" : "—"} small="share of standings under the line" />
+      <Tile span="Spread (SD)" b={me.sd ?? "—"} small="how varied their classes are" />
+      <Tile span="Grading progress" b={me.graded_pct != null ? me.graded_pct + "%" : "—"} small={`${me.pending} item${me.pending === 1 ? "" : "s"} still pending`} />
+    </Tiles>
+    <h2>Their courses</h2>
+    <div className="card"><div style={{ overflowX: "auto" }}><table>
+      <thead><tr><th>Course</th><th>Term</th><th>Students</th><th>Avg standing</th><th>Median</th><th>Pass rate</th><th>Below 50%</th><th>Graded %</th></tr></thead>
+      <tbody>{courses.map((r) => (
+        <tr key={r.offering_id}><td>{r.code} {r.title}</td><td>{r.term}</td>
+          <td>{r.students.toLocaleString("en-US")}</td><td>{r.avg ?? "—"}%</td><td>{r.median ?? "—"}%</td>
+          <td>{r.pass50 ?? "—"}%</td><td>{r.below50 ?? "—"}%</td><td>{r.graded_pct ?? "—"}%</td></tr>))}
+      </tbody></table></div>
+      <p className="muted">These are aggregate course views — the college sees level and spread, never a named student.</p></div>
+    <div className="two">
+      <Fig title="Course averages vs the college average" type="bar"
+        capn={`One bar per course they teach. The dashed line is the college average (${c.college_avg}%).`}
+        data={{ labels: courses.map((r) => `${r.code} · ${r.term}`), datasets: [
+          { data: courses.map((r) => r.avg), backgroundColor: LIGHT },
+          { type: "line", label: "College average", data: courses.map(() => c.college_avg), borderColor: ORG, borderDash: [5, 5], pointRadius: 0 }] }}
+        options={{ plugins: { legend: { display: false } }, scales: {
+          x: { ticks: { maxTicksLimit: 12 } },
+          y: { min: 0, max: 100, title: { display: true, text: "Average standing (%)" } } } }} />
+      <div className="card"><h2>Assessment balance</h2>
+        <div style={{ overflowX: "auto" }}><table>
+          <thead><tr><th>Category</th><th>Items</th><th>Total weight</th></tr></thead>
+          <tbody>{(["quiz", "assignment", "midterm", "final_exam"] as const).map((cat) => (
+            <tr key={cat}><td>{cat === "final_exam" ? "Final exam" : cat[0].toUpperCase() + cat.slice(1)}</td>
+              <td>{me.balance[cat]?.items ?? 0}</td><td>{me.balance[cat]?.weight ?? "—"}%</td></tr>))}
+          </tbody></table></div>
+        <p className="cm">The mix of assessment types across all of this instructor's courses — the balance check from the manual's instructor view.</p></div>
     </div>
   </>);
 }

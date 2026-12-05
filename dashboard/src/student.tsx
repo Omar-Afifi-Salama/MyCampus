@@ -138,6 +138,7 @@ export function CoursePage() {
   const openItemData = openItem ? items.find((i) => i.id === openItem) : null;
   const itemLabel = (i: { type: string; no: number | null }) => `${i.type === "final_exam" ? "Final exam" : i.type[0].toUpperCase() + i.type.slice(1)} ${i.no ?? ""}`;
   const activeItem = items.find((i) => i.id === tab);
+  const isPast = !off.is_current;
   const assessmentTab = activeItem ? (() => {
     const cls = activeItem.stats;
     const my = activeItem.my;
@@ -180,10 +181,18 @@ export function CoursePage() {
       <button className={tab === "overview" ? "on" : ""} onClick={() => setTab("overview")}>Overview</button>
       {off.items.map((i) => (
         <button key={i.id} className={tab === i.id ? "on" : ""} onClick={() => setTab(i.id)}>
-          {itemLabel(i)}{me.scores[i.id]?.pct != null ? " ✓" : ""}
+          {itemLabel(i)}{(isPast || me.scores[i.id]?.pct != null) ? " ✓" : ""}
         </button>))}
+      <button className={tab === "materials" ? "on" : ""} onClick={() => setTab("materials")}>Materials</button>
     </div>
-    {tab !== "overview" && assessmentTab}
+    {tab !== "overview" && tab !== "materials" && assessmentTab}
+    {tab === "materials" && (
+      <div className="card">
+        <h2>Course materials</h2>
+        <p className="muted">Lecture notes, reading list and the formula sheet — the same pack the instructor distributes.</p>
+        <iframe src={`${import.meta.env.BASE_URL}data/materials/${off.module_code}.pdf`}
+          title={`${off.module_code} course materials`} style={{ width: "100%", height: 700, border: "1px solid var(--line)", borderRadius: 8 }} />
+      </div>)}
     {tab === "overview" && (<div>
     <Tiles>
       <Tile span="Score so far" b={<>{((st || 0) * gradedWeight / 100).toFixed(1)} / {gradedWeight}{myLetter ? <span className="badge" style={{ marginLeft: 8 }}>{myLetter}</span> : ""}</>} small="points out of graded points — click for the full structure" onClick={() => { setOpenTile(openTile === "all" ? null : "all"); setOpenItem(null); }} />
@@ -278,7 +287,7 @@ export function CoursePage() {
               <td>{itemLabel(i)}</td><td>{i.weight}%</td><td>week {i.week}</td>
               <td>{i.my ? `${i.my.pct}%` : "—"}</td>
               <td>{i.stats ? `${i.stats.median}%` : "—"}</td>
-              <td>{i.my ? "graded" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
+              <td>{i.my ? "graded" : isPast ? "complete — no recorded score (MNAR)" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
           </tbody></table></div>
         <p className="muted">Click an item to see how the class did on it.</p>
         {openItemData && (

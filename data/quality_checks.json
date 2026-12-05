@@ -155,7 +155,7 @@
           "weight_sum": 92.0
         },
         {
-          "offering_id": "O186",
+          "offering_id": "O180",
           "n_items": 9,
           "weight_sum": 92.0
         },
@@ -177,8 +177,8 @@
         "rows": 333881,
         "score_negative": 0,
         "score_over_100": 23,
-        "score_zero_kept": 29,
-        "score_null_blank": 160659,
+        "score_zero_kept": 41,
+        "score_null_blank": 52247,
         "score_unparsable": 0
       },
       "wellbeing": {
@@ -203,34 +203,34 @@
       "before_due_violations": 40,
       "examples": [
         {
-          "student": "S0004",
-          "assessment": "AS1269",
-          "submitted": "2026-04-10",
-          "due": "2026-04-24"
+          "student": "S0102",
+          "assessment": "AS0834",
+          "submitted": "2025-11-07",
+          "due": "2025-11-21"
         },
         {
-          "student": "S0015",
-          "assessment": "AS1282",
-          "submitted": "2026-02-27",
-          "due": "2026-03-13"
+          "student": "S0181",
+          "assessment": "AS0681",
+          "submitted": "2025-03-14",
+          "due": "2025-03-28"
         },
         {
-          "student": "S0016",
-          "assessment": "AS0025",
-          "submitted": "2024-11-15",
-          "due": "2024-11-29"
+          "student": "S0208",
+          "assessment": "AS1315",
+          "submitted": "2026-01-30",
+          "due": "2026-02-13"
         },
         {
-          "student": "S0111",
-          "assessment": "AS1161",
-          "submitted": "2026-04-10",
-          "due": "2026-04-24"
+          "student": "S0260",
+          "assessment": "AS0059",
+          "submitted": "2024-10-25",
+          "due": "2024-11-08"
         },
         {
-          "student": "S0177",
-          "assessment": "AS0773",
-          "submitted": "2025-11-28",
-          "due": "2025-12-12"
+          "student": "S0263",
+          "assessment": "AS1074",
+          "submitted": "2025-10-17",
+          "due": "2025-10-31"
         }
       ],
       "unparsed_dates": 0,
@@ -256,10 +256,10 @@
       "frozen_week": 8,
       "live_submissions": 47795,
       "score_zero": 4,
-      "score_null": 23792,
+      "score_null": 7905,
       "future_items_scored": 0,
       "future_items_blank": 0,
-      "past_items_blank": 23792,
+      "past_items_blank": 7905,
       "unjoinable_or_other_terms": 286086,
       "passed": true
     }
@@ -380,8 +380,8 @@
           "pk": [
             "activity_id"
           ],
-          "rows": 3102358,
-          "distinct_pks": 3102358,
+          "rows": 3102360,
+          "distinct_pks": 3102360,
           "null_pk_rows": 0,
           "duplicate_rows": 0,
           "natural_grain": {
@@ -390,7 +390,7 @@
               "offering_id",
               "date"
             ],
-            "distinct": 3102358,
+            "distinct": 3102360,
             "duplicate_rows": 0
           }
         },
@@ -421,8 +421,8 @@
         "rows": 332827,
         "score_negative": 0,
         "score_over_100": 0,
-        "score_zero_kept": 29,
-        "score_null_blank": 160179,
+        "score_zero_kept": 41,
+        "score_null_blank": 52113,
         "score_unparsable": 0
       },
       "wellbeing": {
@@ -460,10 +460,10 @@
       "frozen_week": 8,
       "live_submissions": 47650,
       "score_zero": 4,
-      "score_null": 23718,
+      "score_null": 7887,
       "future_items_scored": 0,
       "future_items_blank": 0,
-      "past_items_blank": 23718,
+      "past_items_blank": 7887,
       "unjoinable_or_other_terms": 285177,
       "passed": true
     }

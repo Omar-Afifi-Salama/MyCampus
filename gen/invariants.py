@@ -17,7 +17,7 @@ REQUIRED_FILES = ["students", "instructors", "modules", "terms",
 def check_invariants(clean_dir, offerings, enrollments, terms, stats, scale):
     current = terms[-1]
     # (a) headers byte-exact vs the frozen strings, and exactly the 12 files.
-    files = sorted(os.listdir(clean_dir))
+    files = sorted(f for f in os.listdir(clean_dir) if not f.endswith(".gz"))
     assert files == sorted(n + ".csv" for n in REQUIRED_FILES), files
     for name in REQUIRED_FILES:
         with open(os.path.join(clean_dir, name + ".csv")) as fh:
@@ -99,7 +99,7 @@ def check_invariants(clean_dir, offerings, enrollments, terms, stats, scale):
     # (h) sober means
     assert 0.80 <= stats["attendance_rate"] <= 0.90, stats["attendance_rate"]
     if stats["mean_score_past"] > 0:
-        assert 55.0 <= stats["mean_score_past"] <= 70.0, \
+        assert 65.0 <= stats["mean_score_past"] <= 82.0, \
             stats["mean_score_past"]
     # (i) enrollment volume at full scale
     if scale == "full":

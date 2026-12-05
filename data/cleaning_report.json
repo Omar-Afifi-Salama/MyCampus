@@ -113,7 +113,7 @@
       "why": "'n/a', '-', 'NULL' (case-insensitive) are planted garbage \u2014 removed BEFORE casting (audit fix: structural empties must not be double-counted as repairs)"
     },
     {
-      "n": 160659,
+      "n": 52247,
       "stage": "S2",
       "stage_name": "garbage cells (block 3)",
       "what": "structural empty cells kept NULL (submissions)",
@@ -223,7 +223,7 @@
       "why": "negative grade impossible"
     },
     {
-      "n": 29,
+      "n": 41,
       "stage": "S4",
       "stage_name": "range/validity (block 2+9 point)",
       "what": "score = 0 KEPT (possible-but-tail, not a defect)",
@@ -321,7 +321,7 @@
       "why": "estimated 0.7029 applied; every device-A row now compares fairly against device-B rows"
     },
     {
-      "n": 160179,
+      "n": 52113,
       "stage": "S9",
       "stage_name": "missing data MCAR/MAR/MNAR (block 8)",
       "what": "MNAR: submissions.score NULLs left NULL (imputed NOTHING)",
@@ -368,7 +368,7 @@
       "why": "neutral central value; no fancy model is justified for one corrupted counter cell"
     },
     {
-      "n": 16,
+      "n": 14,
       "stage": "S10",
       "stage_name": "outliers point/collective/contextual (block 9)",
       "what": "bot burst rows removed (collective outlier)",
@@ -382,7 +382,7 @@
       "why": "SUSPECT marked in report; rows deliberately NOT deleted (silence is worse than a flag)"
     },
     {
-      "n": 4409997,
+      "n": 4409999,
       "stage": "S10",
       "stage_name": "outliers point/collective/contextual (block 9)",
       "what": "cleaned CSVs written",
@@ -392,7 +392,7 @@
   "counts_per_table_in_vs_out": {
     "activity": {
       "in": 3119512,
-      "out": 3102358
+      "out": 3102360
     },
     "assessments": {
       "in": 1800,
@@ -483,9 +483,9 @@
       "rule": "submitted_on < due date (term start + 7*(week_due-1) + 4 days) \u2192 row dropped"
     },
     "dates": {
-      "fixed": 6638,
+      "fixed": 6639,
       "fixed_pct": 100.0,
-      "planted_eu_dates": 6638
+      "planted_eu_dates": 6639
     },
     "device_offset": {
       "abs_error": 0.0029,
@@ -535,15 +535,15 @@
       }
     },
     "mnar": {
-      "bias_on_mean_pp": 8.6682,
+      "bias_on_mean_pp": 3.1941,
       "bias_unit": "percentage points of the 0-100 score scale",
-      "mean_observed_scores_in_cleaned": 64.3072,
-      "mean_pristine_of_same_pool": 55.639,
-      "n_mnar_entries_in_log": 160659,
-      "n_null_scores_left_null": 160179,
+      "mean_observed_scores_in_cleaned": 75.7295,
+      "mean_pristine_of_same_pool": 72.5354,
+      "n_mnar_entries_in_log": 52247,
+      "n_null_scores_left_null": 52113,
       "statement": "low scores under-represented in the surviving data; the observed mean sits HIGHER than the true mean by the bias-on-mean number above. No imputation was applied \u2014 the sensitivity is disclosed instead."
     },
-    "n_log_entries": 214551,
+    "n_log_entries": 106137,
     "normalization": {
       "mapping_inferred": {
         "gender": {
@@ -592,8 +592,8 @@
       "planted_in_log": 40
     },
     "outliers": {
-      "bot_burst_rows_planted_in_log": 16,
-      "bot_burst_rows_removed": 16,
+      "bot_burst_rows_planted_in_log": 14,
+      "bot_burst_rows_removed": 14,
       "bot_recall": 1.0,
       "contextual_flagged_offerings": {
         "n": 1,
@@ -602,12 +602,12 @@
         ]
       },
       "point_outliers_handled": {
-        "score_0_kept_as_real": 29,
+        "score_0_kept_as_real": 41,
         "score_gt100_nulled": 23,
         "score_lt0_nulled": 0
       },
       "reading_week_rows_planted_in_log": 1282,
-      "submissions_score_0_entries_in_log": 29
+      "submissions_score_0_entries_in_log": 41
     },
     "source": "data/injections_log.json (grading key)",
     "unit_fix": {
