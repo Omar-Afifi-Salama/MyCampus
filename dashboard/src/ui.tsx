@@ -2,18 +2,38 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement,
          LineElement, BarController, LineController, ScatterController, Filler,
-         Tooltip, Legend } from "chart.js";
+         DoughnutController, ArcElement, Tooltip, Legend } from "chart.js";
 import { Chart } from "react-chartjs-2";
 import type { ChartData, ChartOptions } from "chart.js";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement,
-                 BarController, LineController, ScatterController, Filler, Tooltip, Legend);
+                 BarController, LineController, ScatterController, Filler,
+                 DoughnutController, ArcElement, Tooltip, Legend);
 export { Chart } from "react-chartjs-2";
 
 export const NAVY = "#0a1172", BLUE = "#0072B2", ORG = "#D55E00", GREY = "#7F7F7F",
        LIGHT = "#9db8dd", GREEN = "#009E73", PURPLE = "#CC79A7", AMBER = "#E69F00";
 ChartJS.defaults.maintainAspectRatio = false;
 ChartJS.defaults.font.family = "Lato,'Segoe UI',system-ui,sans-serif";
+
+// the Phase 4 manual's letter scale (A >= 85, B >= 70, C >= 55, D >= 40)
+export const LETTERS: [number, string][] = [[85, "A"], [70, "B"], [55, "C"], [40, "D"], [0, "F"]];
+export const LETTER_COLORS: Record<string, string> = {
+  A: GREEN, B: BLUE, C: LIGHT, D: AMBER, F: ORG };
+export const letterOf = (pct: number | null | undefined): string | null => {
+  if (pct == null) return null;
+  for (const [cut, l] of LETTERS) if (pct >= cut) return l;
+  return "F";
+};
+export const nextLetter = (pct: number | null | undefined): [string, number] | null => {
+  if (pct == null) return null;
+  const sorted = [...LETTERS].reverse(); // F, D, C, B, A
+  for (const [cut, l] of sorted) if (pct >= cut) {
+    const idx = LETTERS.findIndex(([, lx]) => lx === l);
+    return idx > 0 ? [LETTERS[idx - 1][1], LETTERS[idx - 1][0]] : null;
+  }
+  return [LETTERS[LETTERS.length - 2][1], LETTERS[1][0]];
+};
 
 export const dataUrl = (p: string) => `${import.meta.env.BASE_URL}data/${p}`;
 const cache = new Map<string, Promise<unknown>>();
@@ -110,6 +130,50 @@ export function HistChart({ counts, mark, label = "You" }: {
         plugins: { legend: { display: false } },
         scales: { x: { title: { display: true, text: "Score (%)" } },
                   y: { beginAtZero: true, title: { display: true, text: "Number of students" } } } }} />
+  );
+}
+
+// doughnut wrapper (rings and letter donuts)
+export function Donut({ labels, values, colors, center, thickness = 55 }: {
+  labels: string[]; values: number[]; colors: string[];
+  center?: string; thickness?: number;
+}) {
+  const centerPlugin = center ? [{
+    id: "centerText",
+    afterDraw(c: ChartJS) {
+      const { ctx, chartArea } = c;
+      if (!chartArea) return;
+      const x = (chartArea.left + chartArea.right) / 2;
+      const y = (chartArea.top + chartArea.bottom) / 2;
+      ctx.save();
+      ctx.fillStyle = NAVY; ctx.font = "bold 20px Lato";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(center, x, y);
+      ctx.restore();
+    },
+  }] : [];
+  return (
+    <Chart type="doughnut" plugins={centerPlugin as never}
+      data={{ labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: "#fff" }] }}
+      options={{ cutout: `${thickness}%`, plugins: { legend: { position: "bottom", labels: { font: { size: 10 } } } } }} />
+  );
+}
+
+// anonymous rank strip: every student as a dot on a 0–100 axis, one highlighted
+export function RankDots({ pcts, mine }: { pcts: number[]; mine: number | null }) {
+  const dots = pcts.map((p) => ({ p, me: mine != null && Math.abs(p - mine) < 0.05 }));
+  return (
+    <svg viewBox="0 0 100 14" style={{ width: "100%", height: 34 }} role="img"
+      aria-label="Anonymous rank dots">
+      <line x1="0" y1="7" x2="100" y2="7" stroke="#dfe3e8" strokeWidth="0.6" />
+      {dots.map((d, i) => (
+        <circle key={i} cx={Math.min(99.4, Math.max(0.6, d.p))} cy={7}
+          r={d.me ? 1.6 : 1} fill={d.me ? ORG : LIGHT}
+          stroke={d.me ? ORG : "none"} strokeWidth={d.me ? 0.4 : 0} />))}
+      {mine != null && (
+        <text x={Math.min(92, Math.max(0.6, mine))} y={2.6} fontSize="2.6"
+          fill={ORG} fontWeight="bold">You</text>)}
+    </svg>
   );
 }
 

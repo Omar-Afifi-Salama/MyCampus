@@ -4,7 +4,7 @@ import { HashRouter, Routes, Route } from "react-router-dom";
 import { Landing, StudentLogin, InstructorLogin } from "./ui";
 import { Shell as SShell, Home as SHome, Courses, CoursePage, Health, Status } from "./student";
 import { Shell as IShell, IHome, ICourses, ICourse, IStudent, INeeds, IHistory } from "./instructor";
-import { CShell, CHome, CModules, CModule, CEquity, CTrends } from "./college";
+import { CShell, CHome, CModules, CModule, CEquity, CTrends, CInstructors } from "./college";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -31,6 +31,7 @@ createRoot(document.getElementById("root")!).render(
       <Route path="/college/modules" element={<CShell page="modules"><CModules /></CShell>} />
       <Route path="/college/modules/:code" element={<CShell page="modules"><CModule /></CShell>} />
       <Route path="/college/equity" element={<CShell page="equity"><CEquity /></CShell>} />
+      <Route path="/college/instructors" element={<CShell page="instructors"><CInstructors /></CShell>} />
       <Route path="/college/trends" element={<CShell page="trends"><CTrends /></CShell>} />
     </Routes>
   </HashRouter>

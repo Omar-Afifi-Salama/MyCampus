@@ -76,6 +76,7 @@ export interface StudentData {
 export interface ItemStats {
   n: number; mean: number | null; median: number | null; sd: number | null;
   q1: number | null; q3: number | null; min: number | null; max: number | null;
+  variance: number | null; avg_pts: number | null;
 }
 
 export interface OfferingItem {
@@ -84,6 +85,7 @@ export interface OfferingItem {
   no: number | null;
   weight: number;
   week: number;
+  max_pts: number | null;
   done: boolean;
   graded: number;
   submitted: number;
@@ -91,6 +93,8 @@ export interface OfferingItem {
   stats: ItemStats | null;
   hist: number[];
   below50: number;
+  scores: Record<string, number | null>;
+  raw: Record<string, number | null>;
 }
 
 export interface Session {
@@ -100,7 +104,8 @@ export interface Session {
 
 export interface RosterRow {
   id: string; name: string; standing: number | null;
-  graded_w: number | null; absence: number | null;
+  graded_w: number | null; rank: number | null;
+  letter: string | null; absence: number | null;
 }
 
 export interface Offering {
@@ -110,7 +115,11 @@ export interface Offering {
   is_current: boolean; week: number | null;
   active: number; withdrawn: number;
   class_hist: number[];
-  class_stats: { n: number; mean: number | null; median: number | null;
+  class_stats: { n: number; mean: number | null; median: number | null; sd: number | null;
+                 min: number | null; max: number | null;
+                 pass50_pct: number | null; below50_pct: number | null;
+                 graded_pct: number | null; pending: number | null;
+                 letters: number[]; letter_labels: string[];
                  risk: number; warn: number; red: number };
   items: OfferingItem[];
   sessions: Session[];
@@ -164,6 +173,25 @@ export interface CollegeData {
     mnar_pct: number | null;
     note: string;
   };
+  below50_share: number | null;
+  letters: { hist: number[]; labels: string[] };
+  quartiles: { counts: number[]; labels: string[] };
+  spread: { n: number; mean: number | null; median: number | null; sd: number | null;
+    min: number | null; max: number | null };
+  course_comparison: { offering_id: string; code: string; title: string; term: string; students: number;
+    avg: number | null; median: number | null; sd: number | null; pass50: number | null;
+    below50: number | null; graded_pct: number | null; pending: number | null }[];
+  course_box: { offering: string; code: string; term: string; n: number;
+    min: number | null; q1: number | null; med: number | null; q3: number | null; max: number | null }[];
+  category_perf: { category: string; n: number; mean: number | null; median: number | null }[];
+  attention: { code: string; title: string; students: number; below50: number; below25: number }[];
+  workload: { week: number; weight: number }[];
+  instructors: { instructor_id: string; name: string; department: string; courses: number; students: number;
+    avg: number | null; pass50: number | null; below50: number | null; sd: number | null;
+    graded_pct: number | null; pending: number | null;
+    balance: Record<string, { items: number; weight: number | null }> }[];
+  college_avg: number | null;
+  pass_line: number;
 }
 
 export interface ModuleDetail {

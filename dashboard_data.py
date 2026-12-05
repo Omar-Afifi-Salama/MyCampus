@@ -34,6 +34,18 @@ PROGRAM_YEARS = 4
 FAIL_WATCH_PCT = 15
 GAP_WATCH_PP = 5
 N_SMALL = 30
+PASS_LINE = 50            # the Phase 4 manual's pass line for standings
+LETTERS = [(85, "A"), (70, "B"), (55, "C"), (40, "D"), (0, "F")]
+
+
+def letter_of(pct):
+    """Letter grade from a percentage (config scale: A>=85, B>=70, C>=55, D>=40)."""
+    if pct is None:
+        return None
+    for cut, l in LETTERS:
+        if pct >= cut:
+            return l
+    return "F"
 
 v = lambda t: f"read_csv_auto('{_csv_path(t)}', header=true)"
 
@@ -166,6 +178,8 @@ def emit_offerings():
                     d[0] += 1
                     d[1] += 1 if status == "absent" else 0
         roster = []
+        rank_rows = sorted(std.items(), key=lambda kv: -(kv[1][2] or 0))
+        rank_of = {sid: i + 1 for i, (sid, _v) in enumerate(rank_rows)}
         for sid in sorted(active):
             e_, gw_, st_ = std.get(sid, (None, None, None))
             a_ = ab.get(sid)
@@ -175,12 +189,16 @@ def emit_offerings():
             roster.append(dict(id=sid, name=f"{nm[0]} {nm[1]}",
                 standing=None if not srow else w(srow[2], 1),
                 graded_w=None if not srow else w(srow[1], 1),
+                rank=rank_of.get(sid),
+                letter=letter_of(w(st_, 1)) if srow else None,
                 absence=absence))
-        # per-item class stats
+        # per-item class stats (+ per-student scores for the manual's
+        # assessment tabs and the sortable student x assessment matrix)
+        # by_item rows are (sid, score, mx, wp, wd, atype, pct, pts)
         items = []
         for aid, atype, no, wp, wd, mx in sorted(items_by_off.get(off, []), key=lambda x: (x[4], x[2] or 0)):
             rows_ = by_item.get(aid, [])
-            pcts = sorted(r_[7] for r_ in rows_)
+            pcts = sorted(r_[6] for r_ in rows_)
             n = len(pcts)
             sub_count = len(rows_)
             stat = None
@@ -194,13 +212,18 @@ def emit_offerings():
                 q = pcts[n // 4] if n >= 4 else pcts[0]
                 q3 = pcts[(3 * n) // 4] if n >= 4 else pcts[-1]
                 stat = dict(n=n, mean=w(mean, 1), median=w(med, 1), sd=w(sd, 1),
-                            q1=w(q, 1), q3=w(q3, 1), min=w(pcts[0], 1), max=w(pcts[-1], 1))
+                            q1=w(q, 1), q3=w(q3, 1), min=w(pcts[0], 1), max=w(pcts[-1], 1),
+                            variance=w(sd * sd, 2) if sd else None,
+                            avg_pts=w(sum(r_[1] for r_ in rows_) / n, 1))
+            scores_map = {r_[0]: w(r_[6], 1) for r_ in rows_}
+            raw_scores = {r_[0]: w(r_[1], 1) for r_ in rows_}
             items.append(dict(id=aid, type=atype, no=nz(no), weight=w(wp, 1), week=wd,
-                done=wd <= cw, graded=n, submitted=sub_count,
+                max_pts=w(mx, 1), done=wd <= cw, graded=n, submitted=sub_count,
                 missing=max(len(active) - sub_count, 0) if wd <= cw else None,
                 stats=stat,
                 hist=[sum(1 for p in pcts if int(p // 10) == b) for b in range(10)] if n else [0] * 10,
-                below50=sum(1 for p in pcts if p < 50)))
+                below50=sum(1 for p in pcts if p < 50),
+                scores=scores_map, raw=raw_scores))
         sessions = []
         for lid, wk, date, stype in sorted(lec_by_off.get(off, []), key=lambda x: (x[1], x[2])):
             if wk > cw:
@@ -228,6 +251,8 @@ def emit_offerings():
                 results=db.execute(
                     "SELECT final_result, COUNT(*) FROM enrollments WHERE offering_id = ? "
                     "AND final_result IS NOT NULL GROUP BY 1", [poff]).fetchall()))
+        st_mean = w(sum(x[2] for x in st_vals) / len(st_vals), 4) if st_vals else None
+        st_sd = w(math.sqrt(sum((x[2] - (st_mean or 0)) ** 2 for x in st_vals) / (len(st_vals) - 1)), 1) if len(st_vals) > 1 else None
         jdump(dict(offering_id=oid, module_code=mc, title=title, term_id=tid, term=tname,
             department=dept, credits=credits, instructor_id=iid, instructor=iname,
             is_current=is_cur, week=CURRENT_WEEK if is_cur else None,
@@ -235,8 +260,19 @@ def emit_offerings():
             class_hist=[sum(1 for x in (list(zip(*st_vals))[2] if st_vals else []) if
                               b <= (x or 0) < b + 10) for b in range(0, 100, 10)] if st_vals else [0] * 10,
             class_stats=(dict(n=len(st_vals),
-                mean=w(sum(x[2] for x in st_vals) / len(st_vals), 1) if st_vals else None,
+                mean=w(st_mean, 1) if st_vals else None,
                 median=w(sorted(x[2] for x in st_vals)[len(st_vals) // 2], 1) if st_vals else None,
+                sd=st_sd,
+                min=w(min((x[2] for x in st_vals), default=None), 1) if st_vals else None,
+                max=w(max((x[2] for x in st_vals), default=None), 1) if st_vals else None,
+                pass50_pct=w(100.0 * sum(1 for x in st_vals if (x[2] or 0) >= PASS_LINE)
+                             / len(st_vals), 1) if st_vals else None,
+                below50_pct=w(100.0 * sum(1 for x in st_vals if (x[2] or 0) < PASS_LINE)
+                              / len(st_vals), 1) if st_vals else None,
+                graded_pct=w(100.0 * sum(i["weight"] for i in items if i["done"]), 1),
+                pending=len(items) - sum(1 for i in items if i["done"]),
+                letters=[sum(1 for x in st_vals if letter_of(w(x[2], 1)) == l) for _, l in LETTERS],
+                letter_labels=[l for _, l in LETTERS],
                 risk=RISK_PCT, warn=ABS_WARN, red=ABS_RED)),
             items=items, sessions=sessions, roster=roster, previous=previous), f"offerings/{oid}.json")
 
@@ -555,6 +591,164 @@ def emit_college():
             f"modules/{mc}.json")
 
 
+
+
+# ---------------------------------------------------------------- phase 4 extras
+
+def _stats(vals):
+    n = len(vals)
+    if not n:
+        return None
+    m = sum(vals) / n
+    med = sorted(vals)[n // 2] if n % 2 else (sorted(vals)[n // 2 - 1] + sorted(vals)[n // 2]) / 2
+    sd = math.sqrt(sum((x - m) ** 2 for x in vals) / (n - 1)) if n > 1 else None
+    return dict(n=n, mean=w(m, 1), median=w(med, 1), sd=w(sd, 1),
+                min=w(min(vals), 1), max=w(max(vals), 1))
+
+
+def _quartile_counts(vals):
+    s = sorted(vals)
+    n = len(s)
+    return [sum(1 for i, x in enumerate(s) if min(3, int(i * 4 / n)) == q)
+            for q in range(4)] if n else [0, 0, 0, 0]
+
+
+def emit_phase4_extras():
+    """The Phase IV manual's extra aggregates: letters, quartiles, course
+    comparison, box stats, spread, category performance, attention counts
+    (no names), workload by week, and the instructor performance table."""
+    st = db.execute("""
+        SELECT o.offering_id, o.module_code, o.term_name, o.is_current,
+               m.student_id, m.standing FROM standings m
+        JOIN offer_meta o USING(offering_id) WHERE m.standing IS NOT NULL
+    """).fetchall()
+    vals = [row[5] for row in st]
+    letters = [sum(1 for x in vals if letter_of(w(x, 1)) == l) for _, l in LETTERS]
+    letter_labels = [l for _, l in LETTERS]
+    quartiles = _quartile_counts(vals)
+    spread = _stats(vals)
+    below50_share = w(100.0 * sum(1 for x in vals if x < PASS_LINE) / len(vals), 1) if vals else None
+
+    by_off = {}
+    for off, mc, tname, is_cur, sid, standing in st:
+        by_off.setdefault(off, []).append(standing)
+    meta = {r[0]: r for r in db.execute(
+        "SELECT offering_id, module_code, title, term_name, is_current, credits, instructor_id FROM offer_meta").fetchall()}
+    total_w = {r[0]: r[1] for r in db.execute(
+        "SELECT offering_id, SUM(try_cast(weight_pct AS DOUBLE)) FROM assessments GROUP BY 1").fetchall()}
+    graded_w = {r[0]: r[1] for r in db.execute(
+        "SELECT offering_id, SUM(weight) FROM (SELECT DISTINCT offering_id, assessment_id, weight FROM graded) GROUP BY 1").fetchall()}
+    pending_items = {r[0]: r[1] for r in db.execute("""
+        SELECT o.offering_id, COUNT(*) FROM assessments a
+        JOIN course_offerings o ON a.offering_id = o.offering_id
+        WHERE try_cast(a.week_due AS INT) > (CASE WHEN try_cast(t.is_current AS BOOLEAN)
+              THEN 8 ELSE 99 END) GROUP BY 1""").fetchall()} if False else {}
+    pending_items = {r[0]: r[1] for r in db.execute("""
+        SELECT o.offering_id, COUNT(*) FROM assessments a
+        JOIN course_offerings o ON a.offering_id = o.offering_id
+        JOIN terms t ON o.term_id = t.term_id
+        WHERE try_cast(a.week_due AS INT) > (CASE WHEN try_cast(t.is_current AS BOOLEAN)
+              THEN 8 ELSE 99 END) GROUP BY 1""").fetchall()}
+    comp, box = [], []
+    for off, mrow in meta.items():
+        mc, title, tname, is_cur, credits, iid = mrow[1], mrow[2], mrow[3], mrow[4], mrow[5], mrow[6]
+        offs = by_off.get(off, [])
+        if len(offs) < 3:
+            continue
+        s = _stats(offs)
+        graded_pct = w(100.0 * (graded_w.get(off, 0) or 0) / (total_w.get(off, 1) or 1), 1)
+        comp.append(dict(offering_id=off, code=mc, title=title, term=tname, students=len(offs),
+            avg=s["mean"], median=s["median"], sd=s["sd"],
+            pass50=w(100.0 * sum(1 for x in offs if x >= PASS_LINE) / len(offs), 1),
+            below50=w(100.0 * sum(1 for x in offs if x < PASS_LINE) / len(offs), 1),
+            graded_pct=graded_pct, pending=int(pending_items.get(off, 0) or 0)))
+        box.append(dict(offering=off, code=mc, term=tname, n=len(offs),
+            min=s["min"], q1=w(sorted(offs)[len(offs) // 4], 1), med=s["median"],
+            q3=w(sorted(offs)[(3 * len(offs)) // 4], 1), max=s["max"]))
+    comp.sort(key=lambda x: (-x["students"], x["code"]))
+
+    cat_rows = db.execute("""
+        SELECT assessment_type, COUNT(*), AVG(pct) FROM graded GROUP BY 1 ORDER BY 1""").fetchall()
+    cat_med = dict(db.execute(
+        "SELECT assessment_type, median(pct) FROM graded GROUP BY 1").fetchall())
+    cat_perf = [dict(category=cat, n=int(n), mean=w(m, 1), median=w(cat_med.get(cat), 1))
+                for cat, n, m in cat_rows]
+
+    att_rows = db.execute(f"""
+        SELECT o.module_code, o.title, COUNT(*) AS n,
+               SUM(CASE WHEN m.standing < {PASS_LINE} THEN 1 ELSE 0 END) AS b50,
+               SUM(CASE WHEN m.standing < 25 THEN 1 ELSE 0 END) AS b25
+        FROM standings m JOIN offer_meta o USING(offering_id)
+        WHERE o.is_current AND m.standing IS NOT NULL
+        GROUP BY 1, 2 ORDER BY 1""").fetchall()
+    attention = [dict(code=mc, title=t, students=int(n), below50=int(b50), below25=int(b25))
+                 for mc, t, n, b50, b25 in att_rows]
+
+    wl_rows = db.execute("""
+        SELECT try_cast(a.week_due AS INT) AS wk, SUM(try_cast(a.weight_pct AS DOUBLE)) AS wsum
+        FROM assessments a JOIN course_offerings o ON a.offering_id = o.offering_id
+        WHERE o.term_id = (SELECT term_id FROM terms WHERE try_cast(is_current AS BOOLEAN))
+        GROUP BY 1 ORDER BY 1""").fetchall()
+    workload = [dict(week=int(wk), weight=w(ws, 1)) for wk, ws in wl_rows]
+
+    ins_meta = {r[0]: (r[1], r[2]) for r in db.execute(
+        "SELECT instructor_id, first_name || ' ' || last_name, department FROM instructors").fetchall()}
+    offs_by_i = {}
+    for off, mrow in meta.items():
+        offs_by_i.setdefault(mrow[6], []).append((off, mrow[1], mrow[3], mrow[4]))
+    st_by_i = {}
+    for off, mc, tname, is_cur, sid, standing in st:
+        st_by_i.setdefault(meta[off][6], []).append(standing)
+    cat_by_i = {}
+    for iid, atype, n, wsum in db.execute("""
+        SELECT i.instructor_id, a.assessment_type, COUNT(*),
+               SUM(try_cast(a.weight_pct AS DOUBLE)) FROM assessments a
+        JOIN course_offerings o ON a.offering_id = o.offering_id
+        JOIN instructors i ON o.instructor_id = i.instructor_id
+        GROUP BY 1, 2""").fetchall():
+        cat_by_i.setdefault(iid, {})[atype] = (int(n), w(wsum, 1))
+    ins_perf = []
+    for iid, (name, dept) in ins_meta.items():
+        offs = offs_by_i.get(iid, [])
+        standings = st_by_i.get(iid, [])
+        if not offs and not standings:
+            continue
+        s = _stats(standings) if len(standings) >= 2 else None
+        tw = sum(total_w.get(o, 0) or 0 for o, _, _, _ in offs)
+        gw = sum(graded_w.get(o, 0) or 0 for o, _, _, _ in offs)
+        balance = {}
+        for cat in ("quiz", "assignment", "midterm", "final_exam"):
+            n_, ws_ = cat_by_i.get(iid, {}).get(cat, (0, 0))
+            balance[cat] = dict(items=n_, weight=w(ws_, 1))
+        ins_perf.append(dict(instructor_id=iid, name=name, department=dept,
+            courses=len(offs), students=len(standings),
+            avg=w(sum(standings) / len(standings), 1) if standings else None,
+            pass50=w(100.0 * sum(1 for x in standings if x >= PASS_LINE) / len(standings), 1) if standings else None,
+            below50=w(100.0 * sum(1 for x in standings if x < PASS_LINE) / len(standings), 1) if standings else None,
+            sd=s["sd"] if s else None,
+            graded_pct=w(100.0 * gw / tw, 1) if tw else None,
+            pending=int(sum(pending_items.get(o, 0) or 0 for o, _, _, _ in offs)),
+            balance=balance))
+    ins_perf.sort(key=lambda x: (-(x["students"] or 0), x["name"]))
+
+    path = os.path.join(OUT, "college.json")
+    c = json.load(open(path))
+    c["below50_share"] = below50_share
+    c["letters"] = dict(hist=letters, labels=letter_labels)
+    c["quartiles"] = dict(counts=quartiles, labels=["Top 25%", "Upper-middle", "Lower-middle", "Bottom 25%"])
+    c["spread"] = spread
+    c["course_comparison"] = comp
+    c["course_box"] = box
+    c["category_perf"] = cat_perf
+    c["attention"] = attention
+    c["workload"] = workload
+    c["instructors"] = ins_perf
+    c["college_avg"] = c["home"]["pass_pct"]
+    c["pass_line"] = PASS_LINE
+    jdump(c, "college.json")
+    print("phase4 extras: %d course rows, %d instructor rows" % (len(comp), len(ins_perf)))
+
+
 if __name__ == "__main__":
     import time
     t0 = time.time()
@@ -562,5 +756,6 @@ if __name__ == "__main__":
     emit_students()
     emit_instructors()
     emit_college()
+    emit_phase4_extras()
     n_files = sum(len(f) for _, _, f in os.walk(OUT))
     print(f"wrote {n_files} JSON files into {OUT} ({time.time() - t0:.1f}s)")

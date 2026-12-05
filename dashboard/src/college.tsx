@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, Fig, Tiles, Tile, Logo, NAVY, BLUE, ORG, GREY, LIGHT, PURPLE } from "./ui";
+import { useData, Fig, Tiles, Tile, Logo, Donut, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, PURPLE, GREEN } from "./ui";
 import type { CollegeData, ModuleDetail } from "./types";
 
 export function CShell({ page, children }: { page: string; children: React.ReactNode }) {
@@ -10,6 +10,7 @@ export function CShell({ page, children }: { page: string; children: React.React
       <button className="chip" onClick={() => document.getElementById("panel")?.classList.toggle("hide")}>
         <span className="av">ED</span><b>EDIN · College</b></button></header>
     <nav>{[["home", "/college", "Home"], ["modules", "/college/modules", "Modules"],
+           ["instructors", "/college/instructors", "Instructors"],
            ["equity", "/college/equity", "Equity"], ["trends", "/college/trends", "Trends"]]
       .map(([k, to, t]) => <Link key={k} to={to} className={page === k ? "on" : ""}>{t}</Link>)}</nav>
     <div id="panel" className="card hide"><h2>College view</h2><dl>
@@ -34,11 +35,22 @@ export function CHome() {
       <Tile span="Pass-any rate" b={`${h.pass_pct}%`} small="pass + distinction — click for the term trend" onClick={() => nav("/college/trends")} />
       <Tile span="Withdrawn" b={`${h.withdrawn_pct}%`} small="of completed — click for when they quit" onClick={() => nav("/college/trends")} />
       <Tile span="Campus attendance" b={`${h.attendance_rate}%`} small="present or late — click for the trend" onClick={() => nav("/college/trends")} />
+      <Tile span="Below 50%" b={`${c.below50_share}%`} small="of standings — click for instructors" onClick={() => nav("/college/instructors")} />
     </Tiles>
+    <div className="two">
+      <div className="card"><h2>Students by letter (campus)</h2>
+        <div className="ringwrap"><Donut labels={c.letters.labels} values={c.letters.hist}
+          colors={c.letters.labels.map((l) => LETTER_COLORS[l] || LIGHT)} /></div>
+        <p className="cm">Letter scale: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40.</p></div>
+      <div className="card"><h2>Students by quartile (campus)</h2>
+        <div className="ringwrap"><Donut labels={c.quartiles.labels} values={c.quartiles.counts}
+          colors={[GREEN, BLUE, LIGHT, ORG]} /></div>
+        <p className="cm">Four near-equal groups — the synthetic world spreads standings almost uniformly.</p></div>
+    </div>
     <h2 style={{ marginTop: 24 }}>Needs the college's attention</h2>
     {h.alerts.map((a, i) => (
       a.kind === "Module watch"
-        ? <button key={i} className={`alert ${a.level}`} style={{ textAlign: "left", cursor: "pointer" }}
+        ? <button key={i} className={`alert ${a.level}`} style={{ textAlign: "left", cursor: "pointer", width: "100%" }}
             onClick={() => (window.location.hash = `#/college/modules/${a.text.slice(0, 6)}`)}>
             <b>{a.kind}</b>{a.text}</button>
         : <div key={i} className={`alert ${a.level}`}><b>{a.kind}</b>{a.text}</div>))}
@@ -46,7 +58,7 @@ export function CHome() {
       <div className="card stat"><span>Final results so far</span>
         {Object.entries(h.results).map(([k, v]) => <p key={k} style={{ margin: "2px 0" }}><b>{v}</b> {k}</p>)}
       </div>
-      <Tile span="Recorded scores" b={h.n_submissions.toLocaleString("en-US")} small={`${h.missing_pct}% of submission scores are missing (MNAR)`} onClick={() => nav("/college/trends")} />
+      <Tile span="Recorded scores" b={h.n_submissions.toLocaleString("en-US")} small={`${h.missing_pct}% of submission scores are missing (MNAR)`} />
     </Tiles>
     <p className="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>
   </>);
@@ -167,6 +179,58 @@ export function CEquity() {
   </>);
 }
 
+export function CInstructors() {
+  const c = useData<CollegeData>("college.json");
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "students", dir: -1 });
+  if (!c) return <p className="muted">Loading…</p>;
+  const rows = c.instructors || [];
+  const clickSort = (key: string) =>
+    setSort((s) => (s.key === key ? { key, dir: (s.dir === 1 ? -1 : 1) } : { key, dir: key === "name" ? 1 : -1 }));
+  const val = (r: (typeof rows)[number], k: string) =>
+    k === "name" ? r.name : ((r[k as keyof typeof r] as number | null) ?? -1);
+  const L = [...rows].sort((a, b) => {
+    const va = val(a, sort.key), vb = val(b, sort.key);
+    if (typeof va === "string") return String(va).localeCompare(String(vb)) * sort.dir;
+    return ((va as number) - (vb as number)) * sort.dir;
+  });
+  const collegeAvg = c.college_avg;
+  return (<>
+    <h1>Instructors</h1>
+    <p className="muted">One row per instructor: courses taught, students, the average of their courses' standings, pass rate at the 50% line, and grading progress. Aggregate, view-only — no individual student records.</p>
+    <div className="card"><div style={{ overflowX: "auto" }}><table>
+      <thead><tr>
+        {([["name", "Instructor"], ["department", "Dept"], ["courses", "Courses"], ["students", "Students"],
+           ["avg", "Avg standing"], ["pass50", "Pass rate"], ["below50", "Below 50%"], ["sd", "Spread"],
+           ["graded_pct", "Graded %"], ["pending", "Pending"]] as [string, string][])
+          .map(([k, label]) => (
+            <th key={k} className="sortable" onClick={() => clickSort(k)}>
+              {label}{sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+            </th>))}
+      </tr></thead>
+      <tbody>{L.map((r) => (
+        <tr key={r.instructor_id}><td>{r.name}</td><td>{r.department}</td><td>{r.courses}</td>
+          <td>{r.students.toLocaleString("en-US")}</td><td>{r.avg ?? "—"}%</td><td>{r.pass50 ?? "—"}%</td>
+          <td>{r.below50 ?? "—"}%</td><td>{r.sd ?? "—"}</td><td>{r.graded_pct ?? "—"}%</td><td>{r.pending}</td></tr>))}
+      </tbody></table></div></div>
+    <div className="two">
+      <Fig title="Course averages by instructor" type="bar"
+        capn={`One bar per instructor (average standing of their courses). The college average is ${collegeAvg}%.`}
+        data={{ labels: L.map((r) => r.name), datasets: [
+          { data: L.map((r) => r.avg), backgroundColor: LIGHT },
+          { type: "line", label: "College average", data: L.map(() => collegeAvg), borderColor: ORG, borderDash: [5, 5], pointRadius: 0 }] }}
+        options={{ plugins: { legend: { display: false } }, scales: {
+          x: { ticks: { maxTicksLimit: 20 }, title: { display: true, text: "Instructor" } },
+          y: { min: 0, max: 100, title: { display: true, text: "Average standing (%)" } } } }} />
+      <Fig title="Grading progress per instructor" type="bar"
+        capn="Share of each instructor's course weight that is graded so far."
+        data={{ labels: L.map((r) => r.name), datasets: [{ data: L.map((r) => r.graded_pct), backgroundColor: GREEN }] }}
+        options={{ plugins: { legend: { display: false } }, scales: {
+          x: { ticks: { maxTicksLimit: 20 }, title: { display: true, text: "Instructor" } },
+          y: { min: 0, max: 100, title: { display: true, text: "Graded (%)" } } } }} />
+    </div>
+  </>);
+}
+
 export function CTrends() {
   const c = useData<CollegeData>("college.json");
   if (!c) return <p className="muted">Loading…</p>;
@@ -192,6 +256,23 @@ export function CTrends() {
         capn="Withdrawals by term week, all completed terms — two windows for retention support."
         data={{ labels: t.drop_weeks.map((x) => "Week " + x.week), datasets: [{ data: t.drop_weeks.map((x) => x.withdrawn), backgroundColor: PURPLE }] }}
         options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Term week" } }, y: { beginAtZero: true, title: { display: true, text: "Withdrawn" } } } }} />
+    </div>
+    <div className="two">
+      <Fig title="Workload: weight due per week (live term)" type="bar"
+        capn="Weight falling due per week across all live courses — the crunch weeks the calendar should avoid."
+        data={{ labels: c.workload.map((x) => "Week " + x.week), datasets: [
+          { data: c.workload.map((x) => x.weight), backgroundColor: c.workload.map((x) => (x.weight >= 150 ? ORG : BLUE)) }] }}
+        options={{ plugins: { legend: { display: false } }, scales: {
+          x: { title: { display: true, text: "Term week" } },
+          y: { beginAtZero: true, title: { display: true, text: "Weight due (% across courses)" } } } }} />
+    </div>
+    <div className="two">
+      <Fig title="Category performance (campus)" type="bar"
+        capn="Mean recorded score per assessment category — assignments, quizzes, midterms and finals sit close together."
+        data={{ labels: c.category_perf.map((x) => x.category), datasets: [
+          { label: "Mean %", data: c.category_perf.map((x) => x.mean), backgroundColor: BLUE },
+          { type: "line", label: "Median %", data: c.category_perf.map((x) => x.median), borderColor: ORG, borderDash: [6, 4] }] }}
+        options={{ scales: { x: { title: { display: true, text: "Category" } }, y: { min: 0, max: 100, title: { display: true, text: "Score (%)" } } } }} />
     </div>
     <p className="muted">{t.note}</p>
   </>);

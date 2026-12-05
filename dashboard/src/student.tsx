@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, Fig, Tiles, Tile, Logo, HistChart, pic, NAVY, BLUE, ORG, GREY, LIGHT, avg, med } from "./ui";
+import { useData, Fig, Tiles, Tile, Logo, HistChart, Donut, RankDots, pic, letterOf, nextLetter, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, GREEN, avg, med } from "./ui";
 import type { StudentData } from "./types";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
@@ -88,13 +88,21 @@ export function CoursePage() {
   const [target, setTarget] = useState<number | null>(null);
   const [openTile, setOpenTile] = useState<string | null>(null);
   const [openItem, setOpenItem] = useState<string | null>(null);
+  const [tab, setTab] = useState<string>("overview");
   if (!me || !off) return <p className="muted">Loading course…</p>;
   const course = me.courses.find((c) => c.offering_id === oid);
   const att = (me.course_detail.find((d) => d.offering_id === oid) || { attendance: {} as import("./types").Attendance }).attendance;
   const st = course ? course.standing : null;
+  const myLetter = letterOf(st);
   const items = off.items.map((i) => ({ ...i, my: me.scores[i.id] || null }));
   const gi = items.filter((i) => i.my && i.my.pct != null);
   const gradedWeight = gi.reduce((s, i) => s + i.weight, 0);
+  const myRank = off.roster.find((r) => r.id === sid)?.rank ?? null;
+  const classSize = off.roster.length;
+  const pctsAll = off.roster.map((r) => r.standing).filter((x): x is number => x != null);
+  const best = gi.length ? gi.reduce((a, b) => (b.my!.pct! > a.my!.pct! ? b : a)) : null;
+  const weakest = gi.length ? gi.reduce((a, b) => (b.my!.pct! < a.my!.pct! ? b : a)) : null;
+  const nxt = nextLetter(st);
   const ab = att.absent_pct;
   const trend = gi.length < 2 ? "Once you have two graded items you will see your trend here."
     : gi[gi.length - 1].my!.pct! > gi[0].my!.pct! + 2 ? "You are improving: your latest score is higher than your first."
@@ -104,7 +112,14 @@ export function CoursePage() {
   const need = (tgt: number) => rest > 0
     ? Math.ceil(((tgt - (st || 0) * gradedWeight / 100) / rest) * 100) : null;
   const weekly = att.weekly || {};
-  // the tile detail panels (ported from the Flask prototype)
+  const sortedStandings = [...pctsAll].sort((a, b) => a - b);
+  const quartileCounts = [0, 0, 0, 0];
+  sortedStandings.forEach((_x, i) => { quartileCounts[Math.min(3, Math.floor((i * 4) / Math.max(sortedStandings.length, 1)))] += 1; });
+  const myQ = st != null && sortedStandings.length
+    ? Math.min(3, Math.floor((sortedStandings.findIndex((x) => x >= st) === -1 ? sortedStandings.length : sortedStandings.findIndex((x) => x >= st)) * 4 / sortedStandings.length))
+    : null;
+  const letterCounts = off.class_stats.letters || [];
+  const letterLabels = off.class_stats.letter_labels || ["A", "B", "C", "D", "F"];
   const tileLists: Record<string, string> = {
     all: "Full grading structure", graded: "Your graded items",
     quiz: "Quizzes", assignment: "Assignments",
@@ -121,33 +136,66 @@ export function CoursePage() {
       : `You scored ${i.my.pct}%, at or above the class median of ${m}%.`;
   };
   const openItemData = openItem ? items.find((i) => i.id === openItem) : null;
+  const itemLabel = (i: { type: string; no: number | null }) => `${i.type === "final_exam" ? "Final exam" : i.type[0].toUpperCase() + i.type.slice(1)} ${i.no ?? ""}`;
+  const activeItem = items.find((i) => i.id === tab);
+  const assessmentTab = activeItem ? (() => {
+    const cls = activeItem.stats;
+    const my = activeItem.my;
+    const impact = my && cls ? (my.score ?? 0) - (cls.avg_pts ?? 0) : null;
+    const classmates = Object.values(activeItem.scores || {}).filter((v): v is number => v != null);
+    return (<>
+      <div className="card"><h1 style={{ margin: 0 }}>{itemLabel(activeItem)}</h1>
+        <p className="muted" style={{ margin: "4px 0 0" }}>Due week {activeItem.week} · worth {activeItem.weight}% of the course · max {activeItem.max_pts} points</p></div>
+      <Tiles>
+        <Tile span="Your score" b={my && my.pct != null ? `${my.score} / ${my.max}` : "Not graded"} small={my && my.pct != null ? `${my.pct}%` : "blank scores stay blank — never a zero"} />
+        <Tile span="Class average" b={cls && cls.avg_pts != null ? `${cls.avg_pts} pts` : "—"} small={my && cls && cls.avg_pts != null ? `difference: ${((my.score ?? 0) - cls.avg_pts).toFixed(1)} pts` : ""} />
+        <Tile span="Highest · lowest" b={cls ? `${cls.max}% · ${cls.min}%` : "—"} small={cls ? `${cls.n} graded` : ""} />
+        <Tile span="Impact on your total" b={impact != null ? `${impact > 0 ? "+" : ""}${impact.toFixed(1)} pts` : "—"} small={my ? "your points minus the class average" : ""} />
+      </Tiles>
+      <div className="two">
+        <div className="card"><h2>Score bar</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12 }}>
+            <div style={{ flex: 1, height: 18, background: "#e3e6ee", borderRadius: 9, overflow: "hidden" }}>
+              {my && my.pct != null && <div style={{ width: `${my.pct}%`, height: "100%", background: BLUE }} />}
+            </div>
+            <b style={{ minWidth: 48, textAlign: "right" }}>{my?.pct ?? "—"}%</b>
+          </div>
+          <p className="cm">Your score on this item out of 100%.</p></div>
+        <div className="card"><h2>Anonymous rank dots</h2>
+          <div style={{ marginTop: 12 }}><RankDots pcts={classmates} mine={my?.pct ?? null} /></div>
+          <p className="cm">Every dot is a classmate; yours is the orange one. No names, ever.</p></div>
+        <figure className="card" style={{ margin: 0 }}>
+          <h2>Class distribution for this item</h2>
+          <div className="cv"><HistChart counts={activeItem.hist} mark={my?.pct ?? null} /></div>
+          <p className="cm">{cls ? `${cls.n} graded: mean ${cls.mean}%, median ${cls.median}%, middle half ${cls.q1}–${cls.q3}%.` : "No grades recorded."}</p>
+        </figure>
+      </div>
+    </>);
+  })() : null;
   return (<>
     <p><Link to={`/s/${sid}/courses`}>← My courses</Link></p>
     <div className="card"><h1 style={{ margin: 0 }}>{off.title}</h1>
       <p className="muted" style={{ margin: "4px 0 0" }}>{off.module_code} · {off.term} · {off.instructor}{off.is_current ? ` · week ${off.week}` : " · past term"}</p></div>
+    <div className="tabs" style={{ marginTop: 16 }}>
+      <button className={tab === "overview" ? "on" : ""} onClick={() => setTab("overview")}>Overview</button>
+      {off.items.map((i) => (
+        <button key={i.id} className={tab === i.id ? "on" : ""} onClick={() => setTab(i.id)}>
+          {itemLabel(i)}{me.scores[i.id]?.pct != null ? " ✓" : ""}
+        </button>))}
+    </div>
+    {tab !== "overview" && assessmentTab}
+    {tab === "overview" && (<div>
     <Tiles>
-      <Tile span="Grade so far" b={`${((st || 0) * gradedWeight / 100).toFixed(1)} / ${gradedWeight}%`} small="of 100% total weight — click for the full structure" onClick={() => { setOpenTile(openTile === "all" ? null : "all"); setOpenItem(null); }} />
-      <Tile span="Performance on graded work" b={`${st ?? "—"}%`} small={`of the ${gradedWeight}% graded — click to list`} onClick={() => { setOpenTile(openTile === "graded" ? null : "graded"); setOpenItem(null); }} />
-      <Tile span="Quizzes done" b={`${items.filter((i) => i.type === "quiz" && i.my).length} of ${items.filter((i) => i.type === "quiz").length}`} small="click to list" onClick={() => { setOpenTile(openTile === "quiz" ? null : "quiz"); setOpenItem(null); }} />
-      <Tile span="Assignments done" b={`${items.filter((i) => i.type === "assignment" && i.my).length} of ${items.filter((i) => i.type === "assignment").length}`} small="click to list" onClick={() => { setOpenTile(openTile === "assignment" ? null : "assignment"); setOpenItem(null); }} />
+      <Tile span="Score so far" b={<>{((st || 0) * gradedWeight / 100).toFixed(1)} / {gradedWeight}{myLetter ? <span className="badge" style={{ marginLeft: 8 }}>{myLetter}</span> : ""}</>} small="points out of graded points — click for the full structure" onClick={() => { setOpenTile(openTile === "all" ? null : "all"); setOpenItem(null); }} />
+      <Tile span="Rank" b={myRank ? `#${myRank}` : "—"} small={`out of ${classSize} students — no names`} />
+      <Tile span="Class average" b={`${off.class_stats.mean ?? "—"}%`} small={st != null && off.class_stats.mean != null ? `you are ${(st - off.class_stats.mean).toFixed(1)} pts ${st > off.class_stats.mean ? "above" : "below"} it` : ""} />
+      <Tile span="Best item" b={best ? `${best.my!.pct}%` : "—"} small={best ? itemLabel(best) : ""} />
+      <Tile span="Weakest item" b={weakest ? `${weakest.my!.pct}%` : "—"} small={weakest ? itemLabel(weakest) : ""} />
+      <Tile span="Trend" b={trend.split(":")[0]} small={trend} />
+      <Tile span="Next grade" b={nxt ? nxt[0] : "—"} small={nxt && st != null ? `${Math.max(0, nxt[1] - st).toFixed(1)} pts to reach` : "top letter reached"} />
+      <Tile span="Credit hours" b={off.credits ?? "—"} small="set by the instructor" />
+      <Tile span="You beat" b={st != null ? `${Math.round((pctsAll.filter((x) => x < st).length / Math.max(pctsAll.length, 1)) * 100)}%` : "—"} small="of the class with a lower percent" />
     </Tiles>
-    {openTile && (
-      <div className="card"><h2>{tileLists[openTile]}</h2>
-        <div style={{ overflowX: "auto" }}><table>
-          <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Your score</th><th>Class median</th><th>Status</th></tr></thead>
-          <tbody>{tileItems.map((i) => (
-            <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
-              <td>{i.type} {i.no ?? ""}</td><td>{i.weight}%</td><td>week {i.week}</td>
-              <td>{i.my ? `${i.my.pct}%` : "—"}</td>
-              <td>{i.stats ? `${i.stats.median}%` : "—"}</td>
-              <td>{i.my ? "graded" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
-          </tbody></table></div>
-        <p className="muted">Click an item to see how the class did on it.</p>
-        {openItemData && (
-          <div style={{ marginTop: 12 }}><h2>{openItemData.type} {openItemData.no ?? ""}</h2>
-            <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.my?.pct ?? null} /></div>
-            <p className="cm">{verdict(openItemData)}</p></div>)}
-      </div>)}
     {ab != null && ab >= 20 && (
       <div className={`banner ${ab >= 25 ? "danger" : "warn"}`}>
         {ab >= 25 ? "Attendance warning: " : "Attendance notice: "}{ab}% absent.{" "}
@@ -179,6 +227,20 @@ export function CoursePage() {
           { label: "Still to come", data: [rest], backgroundColor: "#d5dae6" }] }}
         options={{ indexAxis: "y", scales: { x: { stacked: true, max: 100, title: { display: true, text: "Weight (%)" } }, y: { stacked: true } } }} />
     </div>
+    <div className="three">
+      <div className="card"><h2>Course progress</h2>
+        <div className="ringwrap"><Donut labels={["Graded", "Remaining"]} values={[gradedWeight, Math.max(0, 100 - gradedWeight)]}
+          colors={[NAVY, "#e3e6ee"]} center={`${Math.round(gradedWeight)}%`} /></div>
+        <p className="cm">{Math.round(gradedWeight)}% of the course weight is graded ({((st || 0) * gradedWeight / 100).toFixed(1)} of 100 points banked).</p></div>
+      <div className="card"><h2>Students by quartile</h2>
+        <div className="ringwrap"><Donut labels={["Top 25%", "Upper-middle", "Lower-middle", "Bottom 25%"]}
+          values={quartileCounts} colors={[GREEN, BLUE, LIGHT, ORG]} /></div>
+        <p className="cm">{myQ != null ? `You sit in quartile ${myQ + 1} of 4.` : "No standing yet."}</p></div>
+      <div className="card"><h2>Students by letter</h2>
+        <div className="ringwrap"><Donut labels={letterLabels} values={letterCounts}
+          colors={letterLabels.map((l) => LETTER_COLORS[l] || LIGHT)} /></div>
+        <p className="cm">{myLetter ? `Your letter is ${myLetter}.` : "No letter yet."}</p></div>
+    </div>
     <div className="card" style={{ marginTop: 20 }}>
       <h2>What do I need on the rest?</h2>
       <p className="muted">Click a target to see a roadmap: the score you need on each remaining assessment.</p>
@@ -200,15 +262,35 @@ export function CoursePage() {
           <p>You need an average of <b>{n}%</b> on the remaining {rest}% of the course. If you score about that on every item:</p>
           <table><thead><tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Score needed</th><th>Points earned</th><th>Course total after it</th></tr></thead><tbody>
             {restItems.map((i) => { const g = (i.weight * n) / 100; cum += g;
-              return <tr key={i.id}><td>{i.type} {i.no ?? ""}{i.week < (off.week || 99) ? <span className="badge bad"> overdue</span> : ""}</td>
+              return <tr key={i.id}><td>{itemLabel(i)}{i.week < (off.week || 99) ? <span className="badge bad"> overdue</span> : ""}</td>
                 <td>week {i.week}</td><td>{i.weight}%</td><td><b>{n}%</b></td><td>{g.toFixed(1)}</td><td>{cum.toFixed(1)}%</td></tr>; })}
           </tbody></table>
           <p className="muted">This is an equal-effort plan. If you expect to do better on some items, you can score less on others, as long as the weighted average stays at {n}%. Heavier items matter most.</p>
         </div>);
       })()}
     </div>
+    {openTile && (
+      <div className="card"><h2>{tileLists[openTile]}</h2>
+        <div style={{ overflowX: "auto" }}><table>
+          <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Your score</th><th>Class median</th><th>Status</th></tr></thead>
+          <tbody>{tileItems.map((i) => (
+            <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
+              <td>{itemLabel(i)}</td><td>{i.weight}%</td><td>week {i.week}</td>
+              <td>{i.my ? `${i.my.pct}%` : "—"}</td>
+              <td>{i.stats ? `${i.stats.median}%` : "—"}</td>
+              <td>{i.my ? "graded" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
+          </tbody></table></div>
+        <p className="muted">Click an item to see how the class did on it.</p>
+        {openItemData && (
+          <div style={{ marginTop: 12 }}><h2>{itemLabel(openItemData)}</h2>
+            <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.my?.pct ?? null} /></div>
+            <p className="cm">{verdict(openItemData)}</p></div>)}
+      </div>)}
     <p className="muted">Class averages only include scores that were recorded. Low scores are more likely to be missing, so real averages may be a little lower.</p>
-  </>);
+    </div>
+    )}
+    </>
+  );
 }
 
 export function Health() {
