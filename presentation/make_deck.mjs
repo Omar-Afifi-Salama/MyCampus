@@ -311,7 +311,7 @@ pres.addSection({ title: "01 — Data generation & cleaning" });
   brand(s);
   siteTable(s, 0.55, 1.35, 12.23, [2.6, 7.03, 2.6],
     ["Stage", "What it does", "Count"],
-    [["S0 · Load", "empty cells stay empty, kept apart from real blanks", "—"],
+    [["S0 · Load", "empty cells stay empty, kept apart from real blanks", "none"],
      ["S1 · Label chaos", "spelling variants re-coded to one label", "120 cells"],
      ["S2 · Garbage cells", "placeholder tokens nulled, honest blanks kept", "7,060 tokens"],
      ["S3 · EU dates", "DD/MM dates detected and rewritten to ISO", "6,741 dates"],
