@@ -118,7 +118,7 @@ export function CModules() {
         capn={`Mean recorded score per module. Hardest: ${hardest.map((x) => x.code).join(", ")}.`}
         data={{ labels: [...hardest, ...easiest].map((m) => m.code), datasets: [
           { data: [...hardest, ...easiest].map((m) => m.mean_score),
-            backgroundColor: [...hardest.map(() => ORG), ...easiest.map(() => LIGHT)] }] }}
+            backgroundColor: [...hardest.map(() => ORG), ...easiest.map(() => GREEN)] }] }}
         options={{ indexAxis: "y", plugins: { legend: { display: false } },
           scales: { x: { min: 0, max: 100, title: { display: true, text: "Mean recorded score (%)" } } } }} />
       <Fig title="Fail rate per module (watch line at 15%)" type="bar"
@@ -129,6 +129,11 @@ export function CModules() {
     </div>
   </>);
 }
+
+// fixed category order + colors: the old code assigned colors by JSON key
+// order, which differs per module (20 orderings across 40 modules), so Fail
+// got the calm blue somewhere and Distinction the alarm orange elsewhere
+const RESULT_ORDER: [string, string][] = [["Pass", BLUE], ["Distinction", GREEN], ["Fail", ORG], ["Withdrawn", GREY]];
 
 export function CModule() {
   const { code } = useParams();
@@ -149,7 +154,9 @@ export function CModule() {
         options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Score (%)" } }, y: { beginAtZero: true, title: { display: true, text: "Submissions" } } } }} />
       <Fig title="Final results of the module" type="bar"
         capn="Counts of Pass, Distinction, Fail and Withdrawn across all completed terms."
-        data={{ labels: Object.keys(m.results), datasets: [{ data: Object.values(m.results), backgroundColor: [BLUE, LIGHT, ORG, GREY].slice(0, Object.keys(m.results).length) }] }}
+        data={{ labels: RESULT_ORDER.filter(([k]) => k in m.results).map(([k]) => k),
+          datasets: [{ data: RESULT_ORDER.filter(([k]) => k in m.results).map(([k]) => m.results[k]),
+            backgroundColor: RESULT_ORDER.filter(([k]) => k in m.results).map(([, c]) => c) }] }}
         options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Result" } }, y: { beginAtZero: true, title: { display: true, text: "Enrollments" } } } }} />
     </div>
   </>);
@@ -167,7 +174,7 @@ export function CEquity() {
       <p className="muted">This shows association, not cause.</p></div>
     <div className="two">
       <Fig title="Pass-any rate by IMD band" type="bar"
-        capn="1 = most deprived. The gap runs from the most deprived bands upward."
+        capn="10 = most deprived (higher bands, more deprivation). The gap runs from the most deprived bands upward."
         data={{ labels: bs.map(String), datasets: [{ data: e.per_band.map((x) => x.pass_any_pct), backgroundColor: BLUE }] }}
         options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "IMD band" } }, y: { min: 0, max: 100, title: { display: true, text: "Pass-any (%)" } } } }} />
       <Fig title="Withdrawal rate by IMD band" type="bar"
@@ -291,10 +298,15 @@ export function CTrends() {
     <h1>Trends across terms</h1>
     <div className="two">
       <Fig title="Outcome mix per term" type="bar"
-        capn="Pass, Distinction, Fail and Withdrawn per term. 2026A is partial by design."
+        capn="Pass (excluding distinctions), Distinction, Fail and Withdrawn per term. 2026A is partial by design."
         data={{ labels: rows.map((x) => x.term), datasets: [
-          ["Pass", "pass_pct", NAVY], ["Distinction", "distinction_pct", LIGHT], ["Fail", "fail_pct", ORG], ["Withdrawn", "withdrawn_pct", GREY]]
-          .map(([l, k, col]) => ({ label: l, data: rows.map((x) => x[k as keyof typeof x] as number), backgroundColor: col })) }}
+          // pass_pct is pass-ANY (pass + distinction); subtract distinctions so
+          // the stack doesn't double-count them (it summed to ~159% and the
+          // y-max 100 clip hid the Fail/Withdrawn bands entirely)
+          { label: "Pass", data: rows.map((x) => (x.pass_pct ?? 0) - (x.distinction_pct ?? 0)), backgroundColor: NAVY },
+          { label: "Distinction", data: rows.map((x) => x.distinction_pct), backgroundColor: LIGHT },
+          { label: "Fail", data: rows.map((x) => x.fail_pct), backgroundColor: ORG },
+          { label: "Withdrawn", data: rows.map((x) => x.withdrawn_pct), backgroundColor: GREY }] }}
         options={{ scales: { x: { stacked: true, title: { display: true, text: "Term" } }, y: { stacked: true, max: 100, title: { display: true, text: "% of enrollments" } } } }} />
       <Fig title="Campus attendance per term" type="line"
         capn="Share of present+late across all sessions of the term."

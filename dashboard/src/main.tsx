@@ -1,11 +1,22 @@
 import { createRoot } from "react-dom/client";
-import { HashRouter, Routes, Route } from "react-router-dom";
+import { HashRouter, Routes, Route, useNavigate } from "react-router-dom";
 
-import { Landing, StudentLogin, InstructorLogin } from "./ui";
+import { Landing, StudentLogin, InstructorLogin, Logo } from "./ui";
 import { Shell as SShell, Home as SHome, Courses, CoursePage, Health, Status } from "./student";
 import { Shell as IShell, IHome, ICourses, ICourse, IStudent, INeeds, IHistory } from "./instructor";
 import { CShell, CHome, CModules, CModule, CEquity, CTrends, CInstructors, CInstructor } from "./college";
 import "./index.css";
+
+function NotFound() {
+  const nav = useNavigate();
+  return (
+    <div className="landing"><div className="card" style={{ textAlign: "center", minWidth: 300 }}>
+      <Logo /><h1 style={{ marginTop: 12 }}>Page not found</h1>
+      <p className="muted">That link doesn't match any page in the dashboard.</p>
+      <button className="btn" onClick={() => nav("/")}>Back to the start</button>
+    </div></div>
+  );
+}
 
 createRoot(document.getElementById("root")!).render(
   <HashRouter>
@@ -34,6 +45,8 @@ createRoot(document.getElementById("root")!).render(
       <Route path="/college/instructors" element={<CShell page="instructors"><CInstructors /></CShell>} />
       <Route path="/college/instructors/:iid" element={<CShell page="instructors"><CInstructor /></CShell>} />
       <Route path="/college/trends" element={<CShell page="trends"><CTrends /></CShell>} />
+      {/* anything else: a real "not found" page instead of a blank white screen */}
+      <Route path="*" element={<NotFound />} />
     </Routes>
   </HashRouter>
 );

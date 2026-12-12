@@ -27,23 +27,50 @@ export const letterOf = (pct: number | null | undefined): string | null => {
 };
 export const nextLetter = (pct: number | null | undefined): [string, number] | null => {
   if (pct == null) return null;
-  const sorted = [...LETTERS].reverse(); // F, D, C, B, A
-  for (const [cut, l] of sorted) if (pct >= cut) {
+  // walk the bands top-down (A>=85 ... F>=0) and return the NEXT band above;
+  // iterating bottom-up matched "F" for every percentage and told every
+  // student — even A students — that their next grade was D.
+  for (const [cut, l] of LETTERS) if (pct >= cut) {
     const idx = LETTERS.findIndex(([, lx]) => lx === l);
     return idx > 0 ? [LETTERS[idx - 1][1], LETTERS[idx - 1][0]] : null;
   }
-  return [LETTERS[LETTERS.length - 2][1], LETTERS[1][0]];
+  return null;
 };
 
 export const dataUrl = (p: string) => `${import.meta.env.BASE_URL}data/${p}`;
+// promise cache: a failed fetch is evicted so a later mount retries, instead of
+// sticking the page on "Loading…" forever with a cached rejection.
 const cache = new Map<string, Promise<unknown>>();
+const get = (p: string): Promise<unknown> => {
+  if (!cache.has(p)) cache.set(p, fetch(dataUrl(p)).then((r) => {
+    if (!r.ok) throw new Error(`${r.status} ${p}`);
+    return r.json();
+  }).catch((e) => { cache.delete(p); throw e; }));
+  return cache.get(p)!;
+};
 
 // deterministic course-card photo: hash the id -> one of the nature images
 let NATURE: string[] = [];
-fetch(dataUrl("assets.json")).then((r) => r.json()).then((a) => { NATURE = a.nature || []; }).catch(() => {});
-export const pic = (id: string) => {
+const natureSubs = new Set<() => void>();
+fetch(dataUrl("assets.json")).then((r) => r.json()).then((a) => {
+  NATURE = a.nature || [];
+  natureSubs.forEach((l) => l());
+}).catch(() => {});
+const useNature = () => {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((x) => x + 1);
+    natureSubs.add(l);
+    return () => { natureSubs.delete(l); };
+  }, []);
+  return NATURE;
+};
+export const Pic = ({ id }: { id: string }) => {
+  const nature = useNature();
   const hue = [...String(id)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360;
-  const f = NATURE.length ? NATURE[(hue * 7) % NATURE.length] : null;
+  // plain modulo: multiplying the hue before the modulo collapsed to a single
+  // image whenever the folder held a multiple of 7 photos (all cards same pic)
+  const f = nature.length ? nature[hue % nature.length] : null;
   const bg = `linear-gradient(135deg,hsl(${hue},35%,38%),hsl(${(hue + 50) % 360},40%,60%))`;
   return (
     <div className="ph" style={{ background: bg }}>
@@ -57,8 +84,8 @@ export function useData<T>(path: string): T | null {
   const [state, setState] = useState<T | null>(null);
   useEffect(() => {
     let live = true;
-    if (!cache.has(path)) cache.set(path, fetch(dataUrl(path)).then((r) => r.json()));
-    cache.get(path)!.then((d) => { if (live) setState(d as T); });
+    setState(null); // don't render the previous path's payload under the new URL
+    get(path).then((d) => { if (live) setState(d as T); }).catch(() => {});
     return () => { live = false; };
   }, [path]);
   return state;
@@ -70,11 +97,11 @@ export function useDataMany<T>(paths: string[]): (T | null)[] | null {
   const [state, setState] = useState<(T | null)[] | null>(null);
   useEffect(() => {
     let live = true;
+    setState(null);
     const list = key ? key.split("|") : [];
-    Promise.all(list.map((p) => {
-      if (!cache.has(p)) cache.set(p, fetch(dataUrl(p)).then((r) => r.json()));
-      return cache.get(p) as Promise<T>;
-    })).then((all) => { if (live) setState(all); });
+    Promise.allSettled(list.map((p) => get(p) as Promise<T>)).then((rs) => {
+      if (live) setState(rs.map((r) => (r.status === "fulfilled" ? r.value : null)));
+    });
     return () => { live = false; };
   }, [key]);
   return state;
@@ -105,12 +132,18 @@ export function Fig({ title, capn, type, data, options }: {
 }
 
 // a bar histogram with an optional "you/mean" marker line drawn over the bars
-const markerPlugin = (mark: number | null, label: string) =>
+const markerPlugin = (mark: number | null, nbins: number, label: string) =>
   mark == null ? [] : [{
     id: "marker",
     afterDatasetsDraw(c: ChartJS) {
       const a = c.chartArea;
-      const x = a.left + (mark / 100) * (a.right - a.left);
+      if (!a) return;
+      // category axis with one bar per bin: snap the marker to the CENTER of
+      // the bin the score falls in, not mark/100 of the width (that landed up
+      // to half a bin off, e.g. a mean of 82.4 drew at 82.4% of the area while
+      // the "80–90" bar is centered at 85%).
+      const bi = Math.min(nbins - 1, Math.max(0, Math.floor(mark / (100 / nbins))));
+      const x = a.left + ((bi + 0.5) / nbins) * (a.right - a.left);
       const g = c.ctx;
       g.save(); g.strokeStyle = ORG; g.lineWidth = 3;
       g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke();
@@ -123,7 +156,7 @@ export function HistChart({ counts, mark, label = "You" }: {
   counts: number[]; mark: number | null; label?: string;
 }) {
   return (
-    <Chart type="bar" plugins={markerPlugin(mark, label)}
+    <Chart type="bar" plugins={markerPlugin(mark, counts.length, label)}
       data={{ labels: counts.map((_, i) => `${i * 10}–${i * 10 + 10}`),
               datasets: [{ data: counts, backgroundColor: LIGHT }] }}
       options={{ responsive: true, maintainAspectRatio: false,
@@ -159,9 +192,11 @@ export function Donut({ labels, values, colors, center, thickness = 55 }: {
   );
 }
 
-// anonymous rank strip: every student as a dot on a 0–100 axis, one highlighted
+// anonymous rank strip: every student as a dot on a 0–100 axis, matching dots highlighted
 export function RankDots({ pcts, mine }: { pcts: number[]; mine: number | null }) {
-  const dots = pcts.map((p) => ({ p, me: mine != null && Math.abs(p - mine) < 0.05 }));
+  // exact match only: the old |p - mine| < 0.05 test painted every tied
+  // classmate orange too (24 orange dots under a "yours is the orange one" caption)
+  const dots = pcts.map((p) => ({ p, me: mine != null && p === mine }));
   return (
     <svg viewBox="0 0 100 14" style={{ width: "100%", height: 34 }} role="img"
       aria-label="Anonymous rank dots">
@@ -189,8 +224,11 @@ export const Tile = ({ span, b, small, onClick }: {
 };
 
 export function Logo() {
-  return <img src={`${import.meta.env.BASE_URL}edin_logo.png`} alt="EDIN Education & Innovation Campus"
-    onError={(e) => { e.currentTarget.outerHTML = '<span class="logo-fallback">EDIN</span>'; }} />;
+  const [bad, setBad] = useState(false);
+  return bad
+    ? <span className="logo-fallback">EDIN</span>
+    : <img src={`${import.meta.env.BASE_URL}edin_logo.png`} alt="EDIN Education & Innovation Campus"
+        onError={() => setBad(true)} />;
 }
 
 export function Landing() {
@@ -214,8 +252,8 @@ export function StudentLogin() {
   const go = (id?: string) => {
     const v = id
       ?? ((document.getElementById("sid") as HTMLInputElement | null)?.value ?? "").trim().toUpperCase();
-    const found = idx && idx.find((s) => s.id === v);
-    if (found) nav(`/s/${v}`);
+    if (!idx) return; // index still loading: don't show a false "not found"
+    if (idx.some((s) => s.id === v)) nav(`/s/${v}`);
     else setErr("We couldn't find that student ID. Check it and try again.");
   };
   const surprise = () => {
@@ -228,7 +266,7 @@ export function StudentLogin() {
     <div className="landing"><div className="card" style={{ textAlign: "left", minWidth: 300 }}>
       <Logo /><h1 style={{ marginTop: 12 }}>Student sign in</h1>
       <label htmlFor="sid">Student ID</label><br />
-      <input id="sid" placeholder="e.g. S0001" autoFocus onKeyDown={(e) => e.key === "Enter" && go()} />
+      <input id="sid" placeholder="e.g. S0001" autoFocus onChange={() => setErr("")} onKeyDown={(e) => e.key === "Enter" && go()} />
       <p className="muted" role="alert">{err || " "}</p>
       <button className="btn" id="go" onClick={() => go()}>Sign in</button>{" "}
       <button className="btn" style={{ background: GREEN }} onClick={surprise}>🎲 Surprise me</button>{" "}
@@ -243,9 +281,9 @@ export function InstructorLogin() {
   const idx = useData<{ id: string; name: string }[]>("instructors/index.json");
   const go = (id?: string) => {
     const v = id
-      ?? ((document.getElementById("iid") as HTMLInputElement | null)?.value ?? "").trim();
-    const found = idx && idx.find((s) => s.id === v);
-    if (found) nav(`/i/${v}`);
+      ?? ((document.getElementById("iid") as HTMLInputElement | null)?.value ?? "").trim().toUpperCase();
+    if (!idx) return;
+    if (idx.some((s) => s.id === v)) nav(`/i/${v}`);
     else setErr("We couldn't find that instructor ID. Check it and try again.");
   };
   const surprise = () => {
@@ -258,7 +296,7 @@ export function InstructorLogin() {
     <div className="landing"><div className="card" style={{ textAlign: "left", minWidth: 300 }}>
       <Logo /><h1 style={{ marginTop: 12 }}>Instructor sign in</h1>
       <label htmlFor="iid">Instructor ID</label><br />
-      <input id="iid" placeholder="e.g. I01" autoFocus onKeyDown={(e) => e.key === "Enter" && go()} />
+      <input id="iid" placeholder="e.g. I01" autoFocus onChange={() => setErr("")} onKeyDown={(e) => e.key === "Enter" && go()} />
       <p className="muted" role="alert">{err || " "}</p>
       <button className="btn" onClick={() => go()}>Sign in</button>{" "}
       <button className="btn" style={{ background: GREEN }} onClick={surprise}>🎲 Surprise me</button>{" "}

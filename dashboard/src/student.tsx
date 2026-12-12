@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, Fig, Tiles, Tile, Logo, HistChart, Donut, RankDots, pic, letterOf, nextLetter, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, GREEN, avg, med } from "./ui";
+import { useData, Fig, Tiles, Tile, Logo, HistChart, Donut, RankDots, Pic, letterOf, nextLetter, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, GREEN, avg, med } from "./ui";
 import type { StudentData } from "./types";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
@@ -69,11 +69,14 @@ export function Courses() {
       {L.map((c) => (
         <button key={c.offering_id} className="card course"
           onClick={() => (window.location.hash = `#/s/${sid}/course/${c.offering_id}`)}>
-          {pic(c.offering_id)}
+          {<Pic id={c.offering_id} />}
           <div className="tx"><b>{c.title}</b><br />
             <small>{c.code} · {c.term_name}</small><br />
             {c.standing != null
-              ? <span className={`badge ${c.standing < 60 && c.current ? "bad" : ""}`}>{c.standing}% so far</span>
+              ? <span className={`badge ${c.standing < 60 && c.current ? "bad" : ""}`}>
+                  {c.current ? `${c.standing}% so far`
+                    : c.final_result ? `${c.standing}% · ${c.final_result}` : `${c.standing}% final`}
+                </span>
               : <span className="badge">{c.final_result || "No grades yet"}</span>}
           </div>
         </button>))}
@@ -98,7 +101,10 @@ export function CoursePage() {
   const gi = items.filter((i) => i.my && i.my.pct != null);
   const gradedWeight = gi.reduce((s, i) => s + i.weight, 0);
   const myRank = off.roster.find((r) => r.id === sid)?.rank ?? null;
-  const classSize = off.roster.length;
+  // the rank universe = the graded cohort the rank was computed over; the old
+  // roster.length included ungraded students and excluded withdrawn ones,
+  // producing "Rank #280 out of 276 students"
+  const classSize = off.class_stats.n;
   const pctsAll = off.roster.map((r) => r.standing).filter((x): x is number => x != null);
   const best = gi.length ? gi.reduce((a, b) => (b.my!.pct! > a.my!.pct! ? b : a)) : null;
   const weakest = gi.length ? gi.reduce((a, b) => (b.my!.pct! < a.my!.pct! ? b : a)) : null;
@@ -114,7 +120,12 @@ export function CoursePage() {
   const weekly = att.weekly || {};
   const sortedStandings = [...pctsAll].sort((a, b) => a - b);
   const quartileCounts = [0, 0, 0, 0];
-  sortedStandings.forEach((_x, i) => { quartileCounts[Math.min(3, Math.floor((i * 4) / Math.max(sortedStandings.length, 1)))] += 1; });
+  // bucket from the TOP: the donut labels run Top 25% → Bottom 25%, but the
+  // buckets were built from an ascending sort, so the green "Top 25%" slice
+  // actually held the lowest scorers
+  sortedStandings.forEach((_x, i) => {
+    quartileCounts[Math.min(3, Math.floor(((sortedStandings.length - 1 - i) * 4) / Math.max(sortedStandings.length, 1)))] += 1;
+  });
   const myQ = st != null && sortedStandings.length
     ? Math.min(3, Math.floor((sortedStandings.findIndex((x) => x >= st) === -1 ? sortedStandings.length : sortedStandings.findIndex((x) => x >= st)) * 4 / sortedStandings.length))
     : null;
@@ -143,7 +154,9 @@ export function CoursePage() {
     const cls = activeItem.stats;
     const my = activeItem.my;
     const impact = my && cls ? (my.score ?? 0) - (cls.avg_pts ?? 0) : null;
-    const classmates = Object.values(activeItem.scores || {}).filter((v): v is number => v != null);
+    // exclude the student themself — the caption says "every dot is a classmate"
+    const classmates = Object.entries(activeItem.scores || {})
+      .filter(([id, v]) => id !== sid && v != null).map(([, v]) => v as number);
     return (<>
       <div className="card"><h1 style={{ margin: 0 }}>{itemLabel(activeItem)}</h1>
         <p className="muted" style={{ margin: "4px 0 0" }}>Due week {activeItem.week} · worth {activeItem.weight}% of the course · max {activeItem.max_pts} points</p></div>
@@ -164,7 +177,7 @@ export function CoursePage() {
           <p className="cm">Your score on this item out of 100%.</p></div>
         <div className="card"><h2>Anonymous rank dots</h2>
           <div style={{ marginTop: 12 }}><RankDots pcts={classmates} mine={my?.pct ?? null} /></div>
-          <p className="cm">Every dot is a classmate; yours is the orange one. No names, ever.</p></div>
+          <p className="cm">Every dot is a classmate; orange dots match your score. No names, ever.</p></div>
         <figure className="card" style={{ margin: 0 }}>
           <h2>Class distribution for this item</h2>
           <div className="cv"><HistChart counts={activeItem.hist} mark={my?.pct ?? null} /></div>
@@ -181,7 +194,7 @@ export function CoursePage() {
       <button className={tab === "overview" ? "on" : ""} onClick={() => setTab("overview")}>Overview</button>
       {off.items.map((i) => (
         <button key={i.id} className={tab === i.id ? "on" : ""} onClick={() => setTab(i.id)}>
-          {itemLabel(i)}{(isPast || me.scores[i.id]?.pct != null) ? " ✓" : ""}
+          {itemLabel(i)}{me.scores[i.id]?.pct != null ? " ✓" : ""}
         </button>))}
       <button className={tab === "materials" ? "on" : ""} onClick={() => setTab("materials")}>Materials</button>
     </div>
@@ -200,7 +213,7 @@ export function CoursePage() {
       <Tile span="Class average" b={`${off.class_stats.mean ?? "—"}%`} small={st != null && off.class_stats.mean != null ? `you are ${(st - off.class_stats.mean).toFixed(1)} pts ${st > off.class_stats.mean ? "above" : "below"} it` : ""} />
       <Tile span="Best item" b={best ? `${best.my!.pct}%` : "—"} small={best ? itemLabel(best) : ""} />
       <Tile span="Weakest item" b={weakest ? `${weakest.my!.pct}%` : "—"} small={weakest ? itemLabel(weakest) : ""} />
-      <Tile span="Trend" b={trend.split(":")[0]} small={trend} />
+      <Tile span="Trend" b={gi.length < 2 ? "—" : trend.split(":")[0]} small={trend} />
       <Tile span="Next grade" b={nxt ? nxt[0] : "—"} small={nxt && st != null ? `${Math.max(0, nxt[1] - st).toFixed(1)} pts to reach` : "top letter reached"} />
       <Tile span="Credit hours" b={off.credits ?? "—"} small="set by the instructor" />
       <Tile span="You beat" b={st != null ? `${Math.round((pctsAll.filter((x) => x < st).length / Math.max(pctsAll.length, 1)) * 100)}%` : "—"} small="of the class with a lower percent" />
@@ -312,22 +325,61 @@ export function Health() {
     return (<><h1>Health & wellbeing</h1>
       <div className="card"><p>You have no diary entries. The wellbeing diary is opt-in, so only students who joined it see this page.</p></div></>);
   }
-  const f = <T,>(x: T[]) => (days ? x.slice(-days) : x);
-  const D = f(w.dates), S = f(w.sleep), A = f(w.active), ST = f(w.stress), M = f(w.mood);
-  const [lo, hi] = w.band;
-  const weeklyAvg = (vals: (number | null)[]) => {
-    const g: Record<string, number[]> = {};
-    D.forEach((d, i) => { const k = d.slice(0, 10); (g[k] = g[k] || []).push(Number(vals[i])); });
-    return Object.keys(g).map((k) => avg(g[k]));
+  // "Last 30/90 days" means calendar days: the diary skips term breaks, so the
+  // old slice(-days) (last N *entries*) spanned up to ~8 months of wall time
+  const lastDate = w.dates.length ? new Date(w.dates[w.dates.length - 1] + "T12:00:00") : null;
+  const keep = (d: string) => {
+    if (!days || !lastDate) return true;
+    return (lastDate.getTime() - new Date(d + "T12:00:00").getTime()) / 86400000 < days;
   };
+  const idxs = w.dates.map((_d, i) => i).filter((i) => keep(w.dates[i]));
+  const D = idxs.map((i) => w.dates[i]);
+  const S = idxs.map((i) => w.sleep[i]);
+  const A = idxs.map((i) => w.active[i]);
+  const ST = idxs.map((i) => w.stress[i]);
+  const M = idxs.map((i) => w.mood[i]);
+  const [lo, hi] = w.band;
+  // Monday of the date's week (Mon–Sun), as a YYYY-MM-DD group key
+  const mondayOf = (d: string) => {
+    const dt = new Date(d + "T12:00:00"); // noon keeps DST out of the math
+    dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  };
+  const weekAvg = new Map<string, number | null>();
+  {
+    const g: Record<string, number[]> = {};
+    D.forEach((d, i) => {
+      if (S[i] == null) return; // a blank diary night must not count as 0 h
+      (g[mondayOf(d)] = g[mondayOf(d)] || []).push(S[i] as number);
+    });
+    for (const [k, v] of Object.entries(g)) weekAvg.set(k, avg(v));
+  }
+  const weeklyAvgSleep = D.map((d) => weekAvg.get(mondayOf(d)) ?? null);
+  const weekAvgA = new Map<string, number | null>();
+  {
+    const g: Record<string, number[]> = {};
+    D.forEach((d, i) => {
+      if (A[i] == null) return;
+      (g[mondayOf(d)] = g[mondayOf(d)] || []).push(A[i] as number);
+    });
+    for (const [k, v] of Object.entries(g)) weekAvgA.set(k, avg(v));
+  }
+  const weeklyAvgActive = D.map((d) => weekAvgA.get(mondayOf(d)) ?? null);
   const cnt = (x: (number | null)[]) => [1, 2, 3, 4, 5].map((l) => x.filter((v) => Number(v) === l).length);
   const s = avg(S), a = avg(A), ms = med(ST), mm = med(M);
   return (<>
     <h1>Health & wellbeing</h1>
     <div className="card"><h2>Summary and advice</h2>
-      <p>{s != null && s < lo ? `You average ${s.toFixed(1)} h of sleep, below the ${lo}–${hi} h range. Try to sleep more: keep a fixed bedtime and put screens away 30 minutes earlier.` : s != null && s > hi ? `You average ${s.toFixed(1)} h, above ${hi} h. Oversleeping can leave you tired too.` : `You average ${s?.toFixed(1)} h, inside the healthy ${lo}–${hi} h range. Keep your routine.`}</p>
-      <p>{a != null && a < w.active_target ? `You average ${Math.round(a)} active minutes a day, below the ${w.active_target}-minute goal. A short walk between classes would close the gap.` : `You average ${Math.round(a ?? 0)} active minutes a day, meeting the ${w.active_target}-minute goal. Keep it up.`}</p>
-      <p>{(mm ?? 0) <= 2 || (ms ?? 0) >= 4 ? `Your recent mood is ${mm}/5 and stress is ${ms}/5 (medians of your last ${D.length} entries). Consider talking to a friend or the campus counselling service.` : `Your recent mood is ${mm}/5 and stress is ${ms}/5. Keep what is working: regular sleep, movement and breaks.`}</p>
+      <p>{s == null ? "No sleep entries in this period yet."
+        : s < lo ? `You average ${s.toFixed(1)} h of sleep, below the ${lo}–${hi} h range. Try to sleep more: keep a fixed bedtime and put screens away 30 minutes earlier.`
+        : s > hi ? `You average ${s.toFixed(1)} h, above ${hi} h. Oversleeping can leave you tired too.`
+        : `You average ${s.toFixed(1)} h, inside the healthy ${lo}–${hi} h range. Keep your routine.`}</p>
+      <p>{a == null ? "No movement entries in this period yet."
+        : a < w.active_target ? `You average ${Math.round(a)} active minutes a day, below the ${w.active_target}-minute goal. A short walk between classes would close the gap.`
+        : `You average ${Math.round(a)} active minutes a day, meeting the ${w.active_target}-minute goal. Keep it up.`}</p>
+      <p>{mm == null || ms == null ? "No mood or stress entries in this period yet."
+        : mm <= 2 || ms >= 4 ? `Your recent mood is ${mm}/5 and stress is ${ms}/5 (medians of your last ${D.length} entries). Consider talking to a friend or the campus counselling service.`
+        : `Your recent mood is ${mm}/5 and stress is ${ms}/5. Keep what is working: regular sleep, movement and breaks.`}</p>
       <p className="muted">Advice uses your last {D.length} diary entries. This is general guidance, not medical advice.</p></div>
     <div className="tabs" style={{ marginTop: 20 }}>
       {[30, 90, 0].map((n) => <button key={n} className={days === n ? "on" : ""} onClick={() => setDays(n)}>{n === 0 ? "All entries" : `Last ${n} days`}</button>)}
@@ -337,7 +389,7 @@ export function Health() {
         capn={`You averaged ${avg(S)?.toFixed(1)} h. ${S.filter((v) => v != null && v < lo).length} of ${D.length} nights were under ${lo} h. Dark line = weekly average (Monday to Sunday).`}
         data={{ labels: D, datasets: [
           { label: "Sleep", data: S, borderColor: LIGHT, pointRadius: 0, borderWidth: 1.5 },
-          { label: "Weekly average", data: weeklyAvg(S), borderColor: NAVY, pointRadius: 0, borderWidth: 3, stepped: "after" },
+          { label: "Weekly average", data: weeklyAvgSleep, borderColor: NAVY, pointRadius: 0, borderWidth: 3 },
           { label: "Healthy minimum", data: D.map(() => lo), borderColor: ORG, borderDash: [5, 5], pointRadius: 0 },
           { label: "Healthy maximum", data: D.map(() => hi), borderColor: ORG, borderDash: [5, 5], pointRadius: 0 }] }}
         options={{ scales: { x: { ticks: { maxTicksLimit: 8 }, title: { display: true, text: "Date" } }, y: { min: 0, max: 12, title: { display: true, text: "Sleep (hours)" } } } }} />
@@ -345,7 +397,7 @@ export function Health() {
         capn={`You averaged ${Math.round(avg(A) ?? 0)} min. ${A.filter((v) => v != null && v < w.active_target).length} of ${D.length} days were under the ${w.active_target}-minute goal. Dark line = weekly average.`}
         data={{ labels: D, datasets: [
           { label: "Active minutes", data: A, borderColor: LIGHT, pointRadius: 0, borderWidth: 1.5 },
-          { label: "Weekly average", data: weeklyAvg(A), borderColor: NAVY, pointRadius: 0, borderWidth: 3, stepped: "after" },
+          { label: "Weekly average", data: weeklyAvgActive, borderColor: NAVY, pointRadius: 0, borderWidth: 3 },
           { label: "Goal", data: D.map(() => w.active_target), borderColor: ORG, borderDash: [5, 5], pointRadius: 0 }] }}
         options={{ scales: { x: { ticks: { maxTicksLimit: 8 }, title: { display: true, text: "Date" } }, y: { min: 0, title: { display: true, text: "Active minutes" } } } }} />
       <Fig title="Days at each stress level" type="bar"

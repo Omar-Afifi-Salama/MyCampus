@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, useDataMany, Fig, Tiles, Tile, Logo, HistChart, pic, NAVY, BLUE, ORG, GREY, LIGHT } from "./ui";
+import { useData, useDataMany, Fig, Tiles, Tile, Logo, HistChart, Pic, NAVY, BLUE, ORG, GREY, LIGHT } from "./ui";
 import type { Offering, InstructorData } from "./types";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
@@ -73,7 +73,7 @@ export function ICourses() {
       {L.map((c) => (
         <button key={c.offering_id} className="card course"
           onClick={() => (window.location.hash = `#/i/${iid}/course/${c.offering_id}`)}>
-          {pic(c.offering_id)}
+          {<Pic id={c.offering_id} />}
           <div className="tx"><b>{c.title}</b><br /><small>{c.module_code} · {c.term_name}</small></div>
         </button>))}
     </div>
@@ -123,8 +123,9 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
     {tab === "overview" && (<div>
     <Tiles>
       <Tile span="Students in class" b={off.active} small={`${off.withdrawn || 0} withdrew`} onClick={() => setTab("students")} />
-      <Tile span="Course weight graded" b={`${off.items.filter((i) => i.done).reduce((s, i) => s + i.weight, 0)} / 100%`} small={cs && cs.graded_pct != null ? `${cs.graded_pct}% of the weight has marks` : "so far"} />
-      <Tile span="Assessments done" b={`Quizzes ${off.items.filter((i) => i.type === "quiz" && i.done).length} of ${off.items.filter((i) => i.type === "quiz").length}`} small={`Assignments ${off.items.filter((i) => i.type === "assignment" && i.done).length} of ${off.items.filter((i) => i.type === "assignment").length}`} />
+      {/* done = past due (the data has no separate "marked" flag per item) */}
+      <Tile span="Course weight due" b={`${off.items.filter((i) => i.done).reduce((s, i) => s + i.weight, 0)} / 100%`} small={cs && cs.graded_pct != null ? `${cs.graded_pct}% of the weight has marks` : "so far"} />
+      <Tile span="Assessments past due" b={`Quizzes ${off.items.filter((i) => i.type === "quiz" && i.done).length} of ${off.items.filter((i) => i.type === "quiz").length}`} small={`Assignments ${off.items.filter((i) => i.type === "assignment" && i.done).length} of ${off.items.filter((i) => i.type === "assignment").length}`} />
       <Tile span="Upcoming (next 2 weeks)" b={up.length} small="not yet graded" />
       <Tile span="Class average" b={cs && cs.mean != null ? cs.mean + "%" : "—"} small={cs ? `median ${cs.median}% · ${below.length} below average` : ""} onClick={() => setTab("performance")} />
       <Tile span="Absent 25% or more" b={a25.length} small="students — see the Students tab" onClick={() => setTab("students")} />
@@ -149,7 +150,7 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
     </div>)}
     {tab === "performance" && (<div className="two">
       <Fig title="Grade distribution of the class" type="bar"
-        capn={cs && cs.mean != null ? `Class average ${cs.mean}% (median ${cs.median}%): ${Math.abs((cs.mean ?? 0) - (cs.median ?? 0)) < 2 ? "a fairly symmetric spread" : (cs.mean ?? 0) > (cs.median ?? 0) ? "a longer tail of low scores" : "a longer tail of high scores"}. ${below.length} of ${off.roster.length} students are below the average and ${atrisk.length} are under ${cs.risk}%.` : "No grades yet."}
+        capn={cs && cs.mean != null ? `Class average ${cs.mean}% (median ${cs.median}%): ${Math.abs((cs.mean ?? 0) - (cs.median ?? 0)) < 2 ? "a fairly symmetric spread" : (cs.mean ?? 0) > (cs.median ?? 0) ? "a longer tail of low scores" : "a longer tail of high scores"}. ${below.length} of ${cs.n} graded students are below the average and ${atrisk.length} are under ${cs.risk}%.` : "No grades yet."}
         data={{ labels: off.class_hist.map((_, i) => `${i * 10}–${i * 10 + 10}`), datasets: [
           { type: "bar", label: "students", data: off.class_hist, backgroundColor: BLUE },
           { type: "line", label: "average", data: off.class_hist.map(() => cs ? cs.mean : null), borderColor: ORG, borderDash: [5, 5], pointRadius: 0 }] }}
@@ -171,8 +172,8 @@ function CourseView({ iid, off }: { iid: string; off: Offering | null }) {
           { type: "bar", label: "Weight due (%)", data: ws.map((w) => wk[w]), backgroundColor: ws.map((w) => (wk[w] >= 30 ? ORG : LIGHT)) },
           { type: "line", label: "Cumulative weight (%)", data: cumVals, borderColor: NAVY, yAxisID: "y2" }] }}
         options={{ scales: { x: { title: { display: true, text: "Term week" } }, y: { title: { display: true, text: "Weight due (%)" } }, y2: { position: "right", min: 0, max: 100, grid: { display: false }, title: { display: true, text: "Cumulative (%)" } } } }} />
-      <Fig title="Attendance of the class (last month)" type="bar"
-        capn={(() => { if (!off.sessions.length) return "No attendance recorded yet."; const mw = Math.max(...off.sessions.map((s) => s.week)); const S = off.sessions.filter((s) => s.week > mw - 4); const T = S.reduce((a, s) => a + s.total, 0) || 1; const pr = Math.round((S.reduce((a, s) => a + s.present + s.late, 0) / T) * 100); const ab = Math.round((S.reduce((a, s) => a + s.absent, 0) / T) * 100); return `Across ${S.length} sessions, ${pr}% attended and ${ab}% were absent. ${ab >= 20 ? "Absence is high: consider reaching out to the class." : "Attendance looks healthy."}`; })()}
+      <Fig title="Attendance of the class (per session)" type="bar"
+        capn={(() => { if (!off.sessions.length) return "No attendance recorded yet."; const T = off.sessions.reduce((a, s) => a + s.total, 0) || 1; const pr = Math.round((off.sessions.reduce((a, s) => a + s.present + s.late, 0) / T) * 100); const ab = Math.round((off.sessions.reduce((a, s) => a + s.absent, 0) / T) * 100); return `Across all ${off.sessions.length} sessions, ${pr}% attended (present or late) and ${ab}% were absent. ${ab >= 20 ? "Absence is high: consider reaching out to the class." : "Attendance looks healthy."}`; })()}
         data={{ labels: off.sessions.map((s) => `W${s.week} ${s.type}`), datasets: [
           { label: "Present", data: off.sessions.map((s) => (s.total ? (s.present / s.total) * 100 : 0)), backgroundColor: NAVY },
           { label: "Late", data: off.sessions.map((s) => (s.total ? (s.late / s.total) * 100 : 0)), backgroundColor: LIGHT },
@@ -258,8 +259,8 @@ export function INeeds() {
     <p className="muted">Students in your current courses who are below the risk line or absent often. Highest priority first.</p>
     <div className="card"><table>
       <thead><tr><th>Student</th><th>Course</th><th>Standing</th><th>Absent</th></tr></thead>
-      <tbody>{rows.map((s, i) => (
-        <tr key={i}><td><Link to={`/i/${iid}/course/${s.oid}/student/${s.id}`}>{s.name}</Link></td>
+      <tbody>{rows.map((s) => (
+        <tr key={s.id + s.oid}><td><Link to={`/i/${iid}/course/${s.oid}/student/${s.id}`}>{s.name}</Link></td>
           <td>{s.course}</td><td>{s.standing == null ? "—" : s.standing + "%"}</td>
           <td>{s.absence == null ? "—" : s.absence.toFixed(0) + "%"}</td></tr>))}
       </tbody></table></div>
@@ -291,7 +292,9 @@ export function IHistory() {
       <p className="muted">Pass and withdrawn rates appear once a semester's final results are out.</p></div>
     <div className="two">
       <Fig title="Average standing per semester" type="line"
-        capn={terms.length > 1 ? `Your class average moved from ${terms[0].avg?.toFixed(1)}% in ${terms[0].term} to ${terms[terms.length - 1].avg?.toFixed(1)}% in ${terms[terms.length - 1].term}.` : "Needs at least two semesters."}
+        capn={terms.length > 1 && terms[0].avg != null && terms[terms.length - 1].avg != null
+          ? `Your class average moved from ${terms[0].avg!.toFixed(1)}% in ${terms[0].term} to ${terms[terms.length - 1].avg!.toFixed(1)}% in ${terms[terms.length - 1].term}.`
+          : "Needs at least two semesters with graded courses."}
         data={{ labels: terms.map((t) => t.term), datasets: [{ label: "Average standing (%)", data: terms.map((t) => t.avg), borderColor: NAVY, backgroundColor: NAVY }] }}
         options={{ scales: { x: { title: { display: true, text: "Semester" } }, y: { min: 0, max: 100, title: { display: true, text: "Percent (%)" } } } }} />
     </div>

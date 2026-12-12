@@ -29,7 +29,6 @@ RISK_PCT = 60
 ABS_WARN, ABS_RED = 20, 25
 SLEEP_BAND = (7, 9)
 ACTIVE_TARGET = 30
-TOTAL_CREDITS = 480
 PROGRAM_YEARS = 4
 FAIL_WATCH_PCT = 15
 GAP_WATCH_PP = 5
@@ -93,7 +92,9 @@ CREATE OR REPLACE TEMP TABLE offer_meta AS
 SELECT o.offering_id, o.module_code, o.term_id, t.term_name, t.start_date,
        try_cast(t.is_current AS BOOLEAN) AS is_current,
        m.title, m.department,
-       try_cast(m.credit_points AS INT) AS credits,
+       -- COM120 has a NULL credit_points in the source data; 15 is the modal
+       -- credit value (10/15/20), chosen deliberately instead of silently 0.
+       COALESCE(try_cast(m.credit_points AS INT), 15) AS credits,
        i.instructor_id,
        i.first_name || ' ' || i.last_name AS instructor
 FROM course_offerings o
@@ -121,6 +122,16 @@ CREATE OR REPLACE TEMP TABLE standings AS
 SELECT offering_id, student_id, SUM(pts) AS earned, SUM(weight) AS graded_w,
        SUM(pts) / NULLIF(SUM(weight), 0) * 100 AS standing
 FROM graded GROUP BY 1, 2
+""")
+
+# standings for students who stayed enrolled: withdrawn students only ever
+# have partial standings, and folding them into ranks/class stats produced
+# ranks like "#262 out of 255 students". One cohort everywhere.
+db.execute(f"""
+CREATE OR REPLACE TEMP TABLE active_std AS
+SELECT s.* FROM standings s
+JOIN enrollments e ON e.offering_id = s.offering_id AND e.student_id = s.student_id
+WHERE e.unregistered_on IS NULL
 """)
 
 # ---------------------------------------------------------------- offerings
@@ -153,14 +164,21 @@ def emit_offerings():
         graded_by_off.setdefault(off, []).append((aid, sid, score, mx, wp, wd, atype, pct, pts))
     std_by_off = {}
     for off, sid, earned, gw, standing in db.execute(
-            "SELECT * FROM standings").fetchall():
+            "SELECT * FROM active_std").fetchall():
         std_by_off.setdefault(off, {})[sid] = (earned, gw, standing)
+    # every submission (marked or not) per offering+item, for real missing counts
+    subs_by_item = {}
+    for aid, sid in db.execute("""
+            SELECT a.assessment_id, s.student_id FROM submissions s
+            JOIN assessments a USING(assessment_id)""").fetchall():
+        subs_by_item.setdefault(aid, set()).add(sid)
 
     for off, mrow in meta_by.items():
         (oid, mc, tid, tname, start, is_cur, title, dept, credits, iid, iname) = mrow
         cw = CURRENT_WEEK if is_cur else 99
         enr_rows = enr_by_off.get(off, [])
         active = [sid for sid, res, unreg in enr_rows if unreg is None]
+        active_set = set(active)
         withdrawn = len(enr_rows) - len(active)
         std = std_by_off.get(off, {})
         st_vals = [st for st in std.values()]
@@ -200,7 +218,8 @@ def emit_offerings():
             rows_ = by_item.get(aid, [])
             pcts = sorted(r_[6] for r_ in rows_)
             n = len(pcts)
-            sub_count = len(rows_)
+            # submissions (marked or unmarked) from students still enrolled
+            sub_active = len([s_ for s_ in subs_by_item.get(aid, ()) if s_ in active_set])
             stat = None
             if n:
                 mean = sum(pcts) / n
@@ -213,15 +232,17 @@ def emit_offerings():
                 q3 = pcts[(3 * n) // 4] if n >= 4 else pcts[-1]
                 stat = dict(n=n, mean=w(mean, 1), median=w(med, 1), sd=w(sd, 1),
                             q1=w(q, 1), q3=w(q3, 1), min=w(pcts[0], 1), max=w(pcts[-1], 1),
-                            variance=w(sd * sd, 2) if sd else None,
+                            variance=w(sd * sd, 2) if sd is not None else None,
                             avg_pts=w(sum(r_[1] for r_ in rows_) / n, 1))
             scores_map = {r_[0]: w(r_[6], 1) for r_ in rows_}
             raw_scores = {r_[0]: w(r_[1], 1) for r_ in rows_}
             items.append(dict(id=aid, type=atype, no=nz(no), weight=w(wp, 1), week=wd,
-                max_pts=w(mx, 1), done=wd <= cw, graded=n, submitted=sub_count,
-                missing=max(len(active) - sub_count, 0) if wd <= cw else None,
+                max_pts=w(mx, 1), done=wd <= cw, graded=n, submitted=sub_active,
+                # a real "did not submit": enrolled students with no submission row
+                # at all (an unmarked submission is still a submission, not a miss)
+                missing=max(len(active) - sub_active, 0) if wd <= cw else None,
                 stats=stat,
-                hist=[sum(1 for p in pcts if int(p // 10) == b) for b in range(10)] if n else [0] * 10,
+                hist=hist if n else [0] * 10,
                 below50=sum(1 for p in pcts if p < 50),
                 scores=scores_map, raw=raw_scores))
         sessions = []
@@ -229,19 +250,22 @@ def emit_offerings():
             if wk > cw:
                 continue
             rows_ = att_by_lec.get(lid, [])
-            p_ = sum(1 for _, st in rows_ if st in ("present", "late"))
+            # "present" = on-time only; late is its own band. The instructor
+            # chart stacks present + late + absent, so present must exclude
+            # late or late students are counted twice (stack > 100%).
+            p_ = sum(1 for _, st in rows_ if st == "present")
             l_ = sum(1 for _, st in rows_ if st == "late")
             a_ = sum(1 for _, st in rows_ if st == "absent")
             sessions.append(dict(week=wk, date=date, type=stype, present=p_, late=l_,
                                  absent=a_, total=len(rows_)))
-        prev = db.execute(f"""
+        prev = db.execute("""
             SELECT o2.offering_id, t2.term_name, m2.module_code FROM course_offerings o1
             JOIN course_offerings o2 ON o2.module_code = o1.module_code AND o2.offering_id != o1.offering_id
             JOIN terms t2 ON o2.term_id = t2.term_id AND t2.start_date <
               (SELECT start_date FROM terms WHERE term_id = o1.term_id)
             JOIN modules m2 ON o2.module_code = m2.module_code
-            WHERE o1.offering_id = '{off}' ORDER BY t2.start_date
-        """).fetchall()
+            WHERE o1.offering_id = ? ORDER BY t2.start_date
+        """, [off]).fetchall()
         previous = []
         for poff, pt, pmc in prev:
             ps = std_by_off.get(poff, {})
@@ -251,17 +275,22 @@ def emit_offerings():
                 results=db.execute(
                     "SELECT final_result, COUNT(*) FROM enrollments WHERE offering_id = ? "
                     "AND final_result IS NOT NULL GROUP BY 1", [poff]).fetchall()))
-        st_mean = w(sum(x[2] for x in st_vals) / len(st_vals), 4) if st_vals else None
-        st_sd = w(math.sqrt(sum((x[2] - (st_mean or 0)) ** 2 for x in st_vals) / (len(st_vals) - 1)), 1) if len(st_vals) > 1 else None
+        st_mean_raw = sum(x[2] for x in st_vals) / len(st_vals) if st_vals else None
+        st_mean = w(st_mean_raw, 4) if st_vals else None
+        st_sd = w(math.sqrt(sum((x[2] - st_mean_raw) ** 2 for x in st_vals) / (len(st_vals) - 1)), 1) if st_vals and len(st_vals) > 1 else None
+        st_sorted = sorted(x[2] for x in st_vals)
+        st_med = (st_sorted[len(st_sorted) // 2] if len(st_sorted) % 2
+                  else (st_sorted[len(st_sorted) // 2 - 1] + st_sorted[len(st_sorted) // 2]) / 2) if st_sorted else None
         jdump(dict(offering_id=oid, module_code=mc, title=title, term_id=tid, term=tname,
             department=dept, credits=credits, instructor_id=iid, instructor=iname,
             is_current=is_cur, week=CURRENT_WEEK if is_cur else None,
             active=len(active), withdrawn=withdrawn,
-            class_hist=[sum(1 for x in (list(zip(*st_vals))[2] if st_vals else []) if
-                              b <= (x or 0) < b + 10) for b in range(0, 100, 10)] if st_vals else [0] * 10,
+            # last bucket is inclusive of 100 (a standing of exactly 100 must count)
+            class_hist=([sum(1 for x in st_vals if min(9, max(0, int((x[2] or 0) // 10))) == b)
+                         for b in range(10)] if st_vals else [0] * 10),
             class_stats=(dict(n=len(st_vals),
                 mean=w(st_mean, 1) if st_vals else None,
-                median=w(sorted(x[2] for x in st_vals)[len(st_vals) // 2], 1) if st_vals else None,
+                median=w(st_med, 1) if st_vals else None,
                 sd=st_sd,
                 min=w(min((x[2] for x in st_vals), default=None), 1) if st_vals else None,
                 max=w(max((x[2] for x in st_vals), default=None), 1) if st_vals else None,
@@ -269,7 +298,8 @@ def emit_offerings():
                              / len(st_vals), 1) if st_vals else None,
                 below50_pct=w(100.0 * sum(1 for x in st_vals if (x[2] or 0) < PASS_LINE)
                               / len(st_vals), 1) if st_vals else None,
-                graded_pct=w(100.0 * sum(i["weight"] for i in items if i["done"]), 1),
+                # weights already sum to 100; the extra x100 made this 10000/6000
+                graded_pct=w(sum(i["weight"] for i in items if i["done"]), 1),
                 pending=len(items) - sum(1 for i in items if i["done"]),
                 letters=[sum(1 for x in st_vals if letter_of(w(x[2], 1)) == l) for _, l in LETTERS],
                 letter_labels=[l for _, l in LETTERS],
@@ -329,12 +359,14 @@ def emit_students():
             graded_w = w(row[1], 1) if row else 0
             courses.append(dict(offering_id=off, code=m[1], title=m[6], term_id=m[2],
                 term_name=m[3], current=is_cur, instructor=m[10],
-                final_result=res if res else None, standing=standing, graded_weight=graded_w))
+                # a current-term drop has no final result yet but is not "in progress"
+                final_result=(res if res else ("Withdrawn" if unreg else None)),
+                standing=standing, graded_weight=graded_w))
             if res:
                 results_tally[res] = results_tally.get(res, 0) + 1
                 if res in ("Pass", "Distinction"):
                     passed_credits += m[8] or 0
-            else:
+            elif not unreg:
                 in_prog.append(f"{m[1]} {m[6]}")
             # personal absence for this offering
             lec = db.execute(f"""
@@ -346,10 +378,10 @@ def emit_students():
             n_abs = sum(1 for _, _, st in lec if st == "absent")
             n_late = sum(1 for _, _, st in lec if st == "late")
             absent_pct = round(n_abs / n_sess * 100, 1) if n_sess else None
-            if res is None and standing is not None and standing < RISK_PCT:
+            if res is None and not unreg and standing is not None and standing < RISK_PCT:
                 alerts.append(dict(level="danger", kind="At risk", course=f"{m[1]} {m[6]}",
                     text=f"Your standing is {standing}%, below the {RISK_PCT}% safe line."))
-            if res is None and absent_pct is not None and absent_pct >= ABS_WARN:
+            if res is None and not unreg and absent_pct is not None and absent_pct >= ABS_WARN:
                 red = absent_pct >= ABS_RED
                 alerts.append(dict(level="danger" if red else "warn", kind="Attendance",
                     course=f"{m[1]} {m[6]}",
@@ -376,6 +408,11 @@ def emit_students():
                 band=list(SLEEP_BAND), active_target=ACTIVE_TARGET)
         scores = {aid: dict(score=nz(score), max=nz(mx), pct=w(pct, 1))
                   for (aid, o2, score, mx, wp, wd, atype, pct, pts) in my_graded}
+        # total credits = this student's actual curriculum (sum over all their
+        # enrollments), not a hardcoded program constant: real curricula sum to
+        # 205-340 credits, so "progress toward 480" understated progress ~1.8x.
+        # Failed/withdrawn credits stay in "remaining" (still needed to graduate).
+        total_credits = sum((meta_by[o][8] or 0) for o, _r, _u in my_enr)
         prog_credits = sum((meta_by[o][8] or 0) for o, res, unreg in my_enr
                            if res is None and unreg is None)
         cy_i = int(cy) if cy is not None else None
@@ -393,8 +430,8 @@ def emit_students():
         jdump(dict(profile=profile, week=cw,
             home=dict(alerts=alerts, credits_done=passed_credits, in_progress=in_prog),
             courses=courses, status=dict(credits_done=passed_credits,
-                credits_progress=prog_credits, credits_left=max(TOTAL_CREDITS - passed_credits - prog_credits, 0),
-                total=TOTAL_CREDITS, term=next((meta_by[o][3] for o, r_, u_ in my_enr if r_ is None and u_ is None), None),
+                credits_progress=prog_credits, credits_left=max(total_credits - passed_credits - prog_credits, 0),
+                total=total_credits, term=next((meta_by[o][3] for o, r_, u_ in my_enr if r_ is None and u_ is None), None),
                 week=cw, program=program, cohort=cy, graduation=grad[0], grad_note=grad[1],
                 results=results_tally,
                 history=[dict(term=c["term_name"], code=c["code"], title=c["title"],
@@ -441,7 +478,6 @@ def emit_college():
     pass_any = (mix.get("Pass", 0) + mix.get("Distinction", 0)) / fin * 100
     wd_pct = mix.get("Withdrawn", 0) / fin * 100
     att_rate = db.execute("""
-        SELECT (~ (status = 'absent')).mean() FROM attendance""" if False else """
         SELECT 100.0 * SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) / COUNT(*)
         FROM attendance""").fetchone()[0]
     mnar, subs = db.execute("""
@@ -473,7 +509,8 @@ def emit_college():
     alerts.append(dict(level="info", kind="Data quality",
         text=f"{w(mnar / subs * 100, 1)}% of submission scores are missing (mostly low ones), so every "
              f"average on these screens runs high. Reading-week clicks for ART230 (2024B) are a flagged "
-             f"anomaly, preserved on purpose."))
+             f"anomaly, preserved on purpose. COM120's credit points are NULL in the source data and "
+             f"counted as 15 (the modal value)."))
     home = dict(week=CURRENT_WEEK, students_now=n_now, courses_now=n_off,
         pass_pct=w(pass_any, 1), withdrawn_pct=w(wd_pct, 1),
         attendance_rate=w(att_rate, 1), missing_pct=w(mnar / subs * 100, 1),
@@ -557,31 +594,27 @@ def emit_college():
         mnar_pct=w(mnar / subs * 100, 1),
         note="2026A is the live term frozen at week 8 — its outcome mix is partial by design.")
     jdump(dict(home=home, modules=modules, equity=equity, trends=trends), "college.json")
-    # the course-card photos (deterministic pick by id hash, like the prototype)
-    nature = sorted(f for f in os.listdir(os.path.join(ROOT, "dashboard", "public", "assets", "nature"))
-                    if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))
-    jdump(dict(nature=nature), "assets.json")
 
     # module details
     for mc, title, in db.execute("SELECT module_code, title FROM modules ORDER BY 1").fetchall():
-        res = dict(db.execute(f"""
+        res = dict(db.execute("""
             SELECT e.final_result, COUNT(*) FROM enrollments e
-            JOIN course_offerings o USING(offering_id) WHERE o.module_code = '{mc}'
-            AND e.final_result IS NOT NULL GROUP BY 1""").fetchall())
-        srow = db.execute(f"""
+            JOIN course_offerings o USING(offering_id) WHERE o.module_code = ?
+            AND e.final_result IS NOT NULL GROUP BY 1""", [mc]).fetchall())
+        srow = db.execute("""
             SELECT AVG(g.pct), COUNT(*) FROM graded g
-            JOIN course_offerings o USING(offering_id) WHERE o.module_code = '{mc}'""").fetchone()
-        hist = db.execute(f"""
+            JOIN course_offerings o USING(offering_id) WHERE o.module_code = ?""", [mc]).fetchone()
+        hist = db.execute("""
             SELECT CAST(least(9, greatest(0, FLOOR((g.pct) / 10))) AS INT) AS b, COUNT(*)
             FROM graded g JOIN course_offerings o USING(offering_id)
-            WHERE o.module_code = '{mc}' GROUP BY 1 ORDER BY 1""").fetchall()
+            WHERE o.module_code = ? GROUP BY 1 ORDER BY 1""", [mc]).fetchall()
         hvec = [0] * 10
         for b, n in hist:
             hvec[b] = int(n)
-        per_term = db.execute(f"""
+        per_term = db.execute("""
             SELECT t.term_name, AVG(g.pct) AS avg, COUNT(*) AS n FROM graded g
             JOIN course_offerings o USING(offering_id) JOIN terms t ON o.term_id = t.term_id
-            WHERE o.module_code = '{mc}' GROUP BY 1 ORDER BY 1""").fetchall()
+            WHERE o.module_code = ? GROUP BY 1 ORDER BY 1""", [mc]).fetchall()
         fin = sum(res.values()) or 1
         jdump(dict(code=mc, title=title, n_enrollments=fin,
             results={k: int(x) for k, x in res.items()},
@@ -607,10 +640,11 @@ def _stats(vals):
 
 
 def _quartile_counts(vals):
+    """Counts per quartile, TOP first: index 0 = highest quartile."""
     s = sorted(vals)
     n = len(s)
     return [sum(1 for i, x in enumerate(s) if min(3, int(i * 4 / n)) == q)
-            for q in range(4)] if n else [0, 0, 0, 0]
+            for q in range(4)][::-1] if n else [0, 0, 0, 0]
 
 
 def emit_phase4_extras():
@@ -619,7 +653,7 @@ def emit_phase4_extras():
     (no names), workload by week, and the instructor performance table."""
     st = db.execute("""
         SELECT o.offering_id, o.module_code, o.term_name, o.is_current,
-               m.student_id, m.standing FROM standings m
+               m.student_id, m.standing FROM active_std m
         JOIN offer_meta o USING(offering_id) WHERE m.standing IS NOT NULL
     """).fetchall()
     vals = [row[5] for row in st]
@@ -638,11 +672,6 @@ def emit_phase4_extras():
         "SELECT offering_id, SUM(try_cast(weight_pct AS DOUBLE)) FROM assessments GROUP BY 1").fetchall()}
     graded_w = {r[0]: r[1] for r in db.execute(
         "SELECT offering_id, SUM(weight) FROM (SELECT DISTINCT offering_id, assessment_id, weight FROM graded) GROUP BY 1").fetchall()}
-    pending_items = {r[0]: r[1] for r in db.execute("""
-        SELECT o.offering_id, COUNT(*) FROM assessments a
-        JOIN course_offerings o ON a.offering_id = o.offering_id
-        WHERE try_cast(a.week_due AS INT) > (CASE WHEN try_cast(t.is_current AS BOOLEAN)
-              THEN 8 ELSE 99 END) GROUP BY 1""").fetchall()} if False else {}
     pending_items = {r[0]: r[1] for r in db.execute("""
         SELECT o.offering_id, COUNT(*) FROM assessments a
         JOIN course_offerings o ON a.offering_id = o.offering_id
@@ -679,7 +708,7 @@ def emit_phase4_extras():
         SELECT o.module_code, o.title, COUNT(*) AS n,
                SUM(CASE WHEN m.standing < {PASS_LINE} THEN 1 ELSE 0 END) AS b50,
                SUM(CASE WHEN m.standing < 25 THEN 1 ELSE 0 END) AS b25
-        FROM standings m JOIN offer_meta o USING(offering_id)
+        FROM active_std m JOIN offer_meta o USING(offering_id)
         WHERE o.is_current AND m.standing IS NOT NULL
         GROUP BY 1, 2 ORDER BY 1""").fetchall()
     attention = [dict(code=mc, title=t, students=int(n), below50=int(b50), below25=int(b25))
@@ -769,16 +798,9 @@ def _lorem_pdf(path, title, n_pages=3):
     def add(s):
         objs.append(s)
         return len(objs)
-    kids = []
-    pages_obj = None
     font_obj = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>")
-    for p, body in enumerate(paras):
-        stream = f"BT /F1 11 Tf 72 720 Td\n{body}\nET"
-        content = add(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
-        kids.append(None)
-        objs.append("PAGE_PLACEHOLDER")
     pages_idx = add("PAGES_PLACEHOLDER")
-    # resolve page objects
+    # page objects (each with its own content stream)
     page_ids = []
     for p, body in enumerate(paras):
         stream = f"BT /F1 11 Tf 72 720 Td\n{body}\nET"
@@ -814,8 +836,13 @@ def emit_materials():
         _lorem_pdf(os.path.join(OUT, "materials", f"{mc}.pdf"),
                    f"{mc} - course materials pack (lecture notes, reading list, formula sheet)")
         n += 1
-    jdump(dict(materials=[f"materials/{mc}.pdf" for mc in mods]), "assets.json")
-    print(f"materials: {n} PDFs")
+    # one assets.json holding BOTH keys: writing nature here and materials there
+    # (or vice versa) used to let the later write overwrite the earlier one, so
+    # the deployed file lost the nature key and course cards lost their photos.
+    nature = sorted(f for f in os.listdir(os.path.join(ROOT, "dashboard", "public", "assets", "nature"))
+                    if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))
+    jdump(dict(nature=nature, materials=[f"materials/{mc}.pdf" for mc in mods]), "assets.json")
+    print(f"materials: {n} PDFs, assets.json merged (nature + materials)")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@ AMS1910_Phase2*.zip
 *.pdf
 *.docx
 *.html
+# the dashboard's course-materials packs are part of the app (the Materials tab)
+!dashboard/public/data/materials/*.pdf
 
 # ---- course docs (not ours to publish) ----
 Phase 2- Dataset Description.pdf
