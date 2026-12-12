@@ -2,7 +2,7 @@
 # SECTION 5 - students: the registry office.
 # For each student we draw ONE shared "diligence" factor, then the three
 # visible constructs are diligence-scaled plus their own noise. Read the
-# formulas aloud:  ability = 2.8 + 2.35*(diligence-0.6) - 0.24*((imd-1)/9)
+# formulas aloud:  ability = 2.8 + 3.2*(diligence-0.6) - 0.24*((imd-1)/9)
 #                       + N(0,0.40)
 #                    engagement = 0.55 + 0.8*(diligence-0.6) - 0.10*((imd-1)/9)
 #                       + N(0,0.10)
@@ -42,8 +42,13 @@ def build_students(n_students, modules):
         # engagement and ~0.12 on commitment. Big synthetic gaps would be
         # a distortion, not realism.
         penalty = (imd - 1) / 9.0
-        ability = clip(ABILITY_MU + 2.35 * (diligence - 0.6) - 0.24 * penalty
-                       + rgauss(0, 0.40), ABILITY_LO, ABILITY_HI)
+        # Realism pass: the diligence multiplier (2.35 -> 3.2) and the residual
+        # (0.40 -> 0.75) widen the ability spread from sd ~0.6 to ~1.0 while
+        # keeping the shared-diligence correlation structure. At the old
+        # spread the weighted-mark sd was ~11.8 against a 40 pass line, so
+        # only 0.4% of enrollments failed; the wider spread lands ~3-4%.
+        ability = clip(ABILITY_MU + 3.2 * (diligence - 0.6) - 0.24 * penalty
+                       + rgauss(0, 0.75), ABILITY_LO, ABILITY_HI)
         engagement = clip(0.55 + 0.8 * (diligence - 0.6) - 0.10 * penalty
                           + rgauss(0, 0.10), 0.05, 1.0)
         commitment = clip(0.6 + 0.8 * (diligence - 0.6) - 0.12 * penalty

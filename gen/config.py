@@ -109,7 +109,11 @@ REGIONS = [("North", 22, 0.16), ("North West", 26, 0.13), ("Yorkshire", 24, 0.12
 #   commitment (0-1) drives attendance. All three correlate through ONE shared
 #   hidden "diligence" draw, but each keeps its own residual noise, so the
 #   correlations are real but not deterministic.
-ABILITY_MU, ABILITY_SD, ABILITY_LO, ABILITY_HI = 2.8, 0.6, 0.5, 4.0
+# NOTE: ABILITY_MU/ABILITY_SD are the documented INTENT (ability ~ N(2.8, 1.0)
+# after the realism pass); the actual draw composes diligence + residual in
+# gen/students.py, calibrated to land that spread. The original 0.6 spread put
+# the whole campus within ~3 SD of the pass line, so only 0.4% ever failed.
+ABILITY_MU, ABILITY_SD, ABILITY_LO, ABILITY_HI = 2.8, 1.0, 0.5, 4.0
 
 # Limits (grade thresholds) come straight from SCHEMA.md.
 GRADE_PASS, GRADE_DISTINCTION = 40, 70
