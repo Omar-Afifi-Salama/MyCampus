@@ -30,7 +30,11 @@ ABS_WARN, ABS_RED = 20, 25
 SLEEP_BAND = (7, 9)
 ACTIVE_TARGET = 30
 PROGRAM_YEARS = 4
-FAIL_WATCH_PCT = 15
+# Real fail rates in this dataset run 0.4-1.6%, so the original 15% watch line
+# could never fire (no module would ever be flagged, and the chart's "orange
+# modules" caption was permanently false). 1% is the level at which support
+# targeting is meaningful for this data.
+FAIL_WATCH_PCT = 1.0
 GAP_WATCH_PP = 5
 N_SMALL = 30
 PASS_LINE = 50            # the Phase 4 manual's pass line for standings
@@ -515,7 +519,7 @@ def emit_college():
         pass_pct=w(pass_any, 1), withdrawn_pct=w(wd_pct, 1),
         attendance_rate=w(att_rate, 1), missing_pct=w(mnar / subs * 100, 1),
         n_submissions=subs, results={k: int(x) for k, x in mix.items()},
-        module_watch=watch, alerts=alerts)
+        module_watch=watch, alerts=alerts, fail_watch_pct=FAIL_WATCH_PCT)
     # modules table — fetchall() IMMEDIATELY (db.execute returns the connection;
     # any later execute replaces the pending result set with an empty one)
     mod_rows = db.execute(f"""

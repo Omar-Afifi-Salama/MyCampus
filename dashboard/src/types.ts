@@ -151,6 +151,7 @@ export interface CollegeHome {
   pass_pct: number | null; withdrawn_pct: number | null;
   attendance_rate: number | null; missing_pct: number | null;
   n_submissions: number; results: Record<string, number>;
+  fail_watch_pct: number;
   module_watch: { code: string; title: string; fail_pct: number; n: number }[];
   alerts: Alert[];
 }

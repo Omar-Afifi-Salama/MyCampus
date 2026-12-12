@@ -121,10 +121,20 @@ export function CModules() {
             backgroundColor: [...hardest.map(() => ORG), ...easiest.map(() => GREEN)] }] }}
         options={{ indexAxis: "y", plugins: { legend: { display: false } },
           scales: { x: { min: 0, max: 100, title: { display: true, text: "Mean recorded score (%)" } } } }} />
-      <Fig title="Fail rate per module (watch line at 15%)" type="bar"
-        capn="Orange modules sit above the 15% fail-rate watch line — the support-targeting list."
+      <Fig title={`Fail rate per module (watch line at ${c.home.fail_watch_pct}%)`} type="bar"
+        capn={(() => {
+          const flagged = c.modules.filter((m) => m.watch);
+          return flagged.length
+            ? `Orange modules sit above the ${c.home.fail_watch_pct}% fail-rate watch line (${flagged.map((m) => m.code).join(", ")}) — the support-targeting list.`
+            : `No module currently exceeds the ${c.home.fail_watch_pct}% fail-rate watch line, so none are highlighted.`;
+        })()}
         data={{ labels: c.modules.map((m) => m.code), datasets: [
-          { data: c.modules.map((m) => m.fail_pct), backgroundColor: c.modules.map((m) => (m.watch ? ORG : LIGHT)) }] }}
+          { type: "bar", label: "Fail rate (%)", data: c.modules.map((m) => m.fail_pct),
+            backgroundColor: c.modules.map((m) => (m.watch ? ORG : LIGHT)) },
+          // draw the watch line the title promises (it was never rendered before)
+          { type: "line", label: `Watch line (${c.home.fail_watch_pct}%)`,
+            data: c.modules.map(() => c.home.fail_watch_pct),
+            borderColor: ORG, borderDash: [5, 5], pointRadius: 0 }] }}
         options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Module" } }, y: { min: 0, title: { display: true, text: "Failed (%)" } } } }} />
     </div>
   </>);
@@ -313,11 +323,11 @@ export function CTrends() {
         data={{ labels: rows.map((x) => x.term), datasets: [{ label: "Attendance %", data: rows.map((x) => x.attendance_rate), borderColor: NAVY, backgroundColor: NAVY }] }}
         options={{ scales: { x: { title: { display: true, text: "Term" } }, y: { min: 0, max: 100, title: { display: true, text: "Present+late (%)" } } } }} />
       <Fig title="Engagement per term" type="bar"
-        capn="Mean clicks per platform record (student × course × day)."
+        capn="Mean clicks per platform record (student × course × day). Differences between terms are small; the axis starts at 9 to make them visible."
         data={{ labels: rows.map((x) => x.term), datasets: [{ data: rows.map((x) => x.mean_clicks_per_record), backgroundColor: BLUE }] }}
-        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Term" } }, y: { title: { display: true, text: "Mean clicks per record" } } } }} />
+        options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Term" } }, y: { suggestedMin: 9, title: { display: true, text: "Mean clicks per record" } } } }} />
       <Fig title="When students quit" type="bar"
-        capn="Withdrawals by term week, all completed terms — two windows for retention support."
+        capn="Withdrawals by term week, all completed terms — steady from week 3, peaking at week 9, then easing off: mid-term and week 9 are the windows for retention support."
         data={{ labels: t.drop_weeks.map((x) => "Week " + x.week), datasets: [{ data: t.drop_weeks.map((x) => x.withdrawn), backgroundColor: PURPLE }] }}
         options={{ plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Term week" } }, y: { beginAtZero: true, title: { display: true, text: "Withdrawn" } } } }} />
     </div>
