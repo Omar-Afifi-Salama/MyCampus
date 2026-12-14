@@ -215,11 +215,17 @@ export function RankDots({ pcts, mine }: { pcts: number[]; mine: number | null }
 export function Tiles({ children }: { children: React.ReactNode }) {
   return <div className="tiles">{children}</div>;
 }
-export const Tile = ({ span, b, small, onClick }: {
-  span: string; b: React.ReactNode; small?: React.ReactNode; onClick?: () => void;
+export const Tile = ({ span, b, small, onClick, on, detail }: {
+  span: string; b: React.ReactNode; small?: React.ReactNode; onClick?: () => void; on?: boolean;
+  detail?: React.ReactNode;
 }) => {
   const inner = (<><span>{span}</span><b>{b}</b>{small != null && <small>{small}</small>}</>);
-  if (onClick) return <button className="card stat tgt" onClick={onClick}>{inner}</button>;
+  if (onClick && detail !== undefined) return (
+    <div className={`card stat tgt xp${on ? " on" : ""}`}>
+      <button className="xphead" onClick={onClick} aria-expanded={!!on}>{inner}</button>
+      {on && <div className="xpbody">{detail}</div>}
+    </div>);
+  if (onClick) return <button className={`card stat tgt${on ? " on" : ""}`} onClick={onClick} aria-expanded={!!on}>{inner}</button>;
   return <div className="card stat">{inner}</div>;
 };
 
@@ -306,3 +312,34 @@ export function InstructorLogin() {
 }
 
 export { Link };
+
+export type Tip = { level: "good" | "warn" | "bad" | "info"; title: string; text: string; topic?: string; href?: string };
+export const alertTip = (a: { level: string; kind: string; course?: string; text: string }, href?: string): Tip => ({
+  level: a.level === "danger" ? "bad" : a.level === "warn" ? "warn" : "info",
+  title: a.kind + (a.course ? " · " + a.course : ""), text: a.text, href });
+const SEV = { bad: 0, warn: 1, info: 2, good: 3 };
+export function Insights({ items }: { items: Tip[] }) {
+  const L = [...items].sort((a, b) => SEV[a.level] - SEV[b.level]);
+  return (
+    <div className="card advice"><h2>Insights &amp; actions</h2>
+      {L.map((t, i) => t.href
+        ? <button key={i} className={`tip ${t.level}`} onClick={() => (window.location.hash = t.href!)}><b>{t.title}</b><span>{t.text}</span></button>
+        : <div key={i} className={`tip ${t.level}`}><b>{t.title}</b><span>{t.text}</span></div>)}
+      <p className="muted" style={{ margin: "8px 0 0", fontSize: 13 }}>Most urgent first. Built from fixed rules applied to the numbers on this dashboard, not from a model.</p>
+    </div>
+  );
+}
+
+export function usePanelDismiss() {
+  useEffect(() => {
+    const close = () => document.getElementById("panel")?.classList.add("hide");
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Element;
+      if (!t.closest("#panel") && !t.closest(".chip")) close();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, []);
+}

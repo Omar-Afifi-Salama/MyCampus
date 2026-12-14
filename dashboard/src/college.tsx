@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, Fig, Tiles, Tile, Logo, Donut, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, PURPLE, GREEN } from "./ui";
+import { usePanelDismiss, useData, Insights, alertTip, Fig, Tiles, Tile, Logo, Donut, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, PURPLE, GREEN } from "./ui";
 import type { CollegeData, ModuleDetail } from "./types";
+import { collegeTips } from "./advice";
+import type { Tip } from "./ui";
 
 export function CShell({ page, children }: { page: string; children: React.ReactNode }) {
+  usePanelDismiss();
   const nav = useNavigate();
   return (<>
     <header><Link to="/college"><Logo /></Link>
@@ -24,18 +27,52 @@ export function CShell({ page, children }: { page: string; children: React.React
 
 export function CHome() {
   const c = useData<CollegeData>("college.json");
-  const nav = useNavigate();
+  const [ov, setOv] = useState<string | null>(null);
   if (!c) return <p className="muted">Loading the campus picture…</p>;
   const h = c.home;
+  const tg = (k: string) => setOv(ov === k ? null : k);
+  const done = c.trends.by_term.filter((t) => t.pass_pct != null);
+  const att = c.trends.by_term.filter((t) => t.attendance_rate != null);
+  const peaks = [...c.trends.drop_weeks].sort((a, b) => b.withdrawn - a.withdrawn).slice(0, 3);
+  const items: Tip[] = [...h.alerts.map((a) => alertTip(a, a.kind === "Module watch" ? `#/college/modules/${a.text.split(" ")[0]}` : undefined)),
+    ...collegeTips(c).filter((t) => t.topic !== "watch" && t.topic !== "equity")];
+  const more = (to: string, label: string) => <p style={{ marginTop: 10 }}><Link to={to}>{label} →</Link></p>;
   return (<>
     <h1>Campus overview</h1>
     <p className="muted">Completed terms 2024A–2025B plus the live 2026A snapshot, frozen at week {h.week}.</p>
     <Tiles>
-      <Tile span="Students this term" b={h.students_now} small={`in ${h.courses_now} courses — click for modules`} onClick={() => nav("/college/modules")} />
-      <Tile span="Pass-any rate" b={`${h.pass_pct}%`} small="pass + distinction — click for the term trend" onClick={() => nav("/college/trends")} />
-      <Tile span="Withdrawn" b={`${h.withdrawn_pct}%`} small="of completed — click for when they quit" onClick={() => nav("/college/trends")} />
-      <Tile span="Campus attendance" b={`${h.attendance_rate}%`} small="present or late — click for the trend" onClick={() => nav("/college/trends")} />
-      <Tile span="Below 50%" b={`${c.below50_share}%`} small="of standings — click for instructors" onClick={() => nav("/college/instructors")} />
+      <Tile span="Students this term" b={h.students_now} small={`in ${h.courses_now} courses — click to expand`} on={ov === "stu"} onClick={() => tg("stu")}
+        detail={<>
+          <p>Modules with the most students under 50%:</p>
+          <table><thead><tr><th>Module</th><th>Students</th><th>Below 50%</th></tr></thead><tbody>
+            {[...c.attention].sort((a, b) => b.below50 - a.below50).slice(0, 5).map((m) => <tr key={m.code} onClick={() => (window.location.hash = `#/college/modules/${m.code}`)}>
+              <td>{m.code} {m.title}</td><td>{m.students}</td><td>{m.below50}</td></tr>)}
+          </tbody></table>{more("/college/modules", "See all modules")}</>} />
+      <Tile span="Pass-any rate" b={`${h.pass_pct}%`} small="pass + distinction — click to expand" on={ov === "pass"} onClick={() => tg("pass")}
+        detail={<>
+          <table><thead><tr><th>Term</th><th>Pass</th><th>Distinction</th><th>Fail</th></tr></thead><tbody>
+            {done.map((t) => <tr key={t.term_id} style={{ cursor: "default" }}><td>{t.term}</td>
+              <td>{((t.pass_pct ?? 0) - (t.distinction_pct ?? 0)).toFixed(1)}%</td><td>{t.distinction_pct ?? "—"}%</td><td>{t.fail_pct ?? "—"}%</td></tr>)}
+          </tbody></table>{more("/college/trends", "See the outcome mix per term")}</>} />
+      <Tile span="Withdrawn" b={`${h.withdrawn_pct}%`} small="of completed — click to expand" on={ov === "wd"} onClick={() => tg("wd")}
+        detail={<>
+          <p>Weeks with the most withdrawals: {peaks.map((w) => `week ${w.week} (${w.withdrawn})`).join(", ")}.</p>
+          <table><thead><tr><th>Term</th><th>Withdrawn</th></tr></thead><tbody>
+            {done.map((t) => <tr key={t.term_id} style={{ cursor: "default" }}><td>{t.term}</td><td>{t.withdrawn_pct ?? "—"}%</td></tr>)}
+          </tbody></table>{more("/college/trends", "See when students quit")}</>} />
+      <Tile span="Campus attendance" b={`${h.attendance_rate}%`} small="present or late — click to expand" on={ov === "att"} onClick={() => tg("att")}
+        detail={<>
+          <table><thead><tr><th>Term</th><th>Attendance</th><th>Change</th></tr></thead><tbody>
+            {att.map((t, i) => <tr key={t.term_id} style={{ cursor: "default" }}><td>{t.term}</td><td>{t.attendance_rate}%</td>
+              <td>{i ? `${(t.attendance_rate! - att[i - 1].attendance_rate!) >= 0 ? "+" : ""}${(t.attendance_rate! - att[i - 1].attendance_rate!).toFixed(1)} pts` : "—"}</td></tr>)}
+          </tbody></table>{more("/college/trends", "See the attendance trend")}</>} />
+      <Tile span="Below 50%" b={`${c.below50_share}%`} small="of standings — click to expand" on={ov === "b50"} onClick={() => tg("b50")}
+        detail={<>
+          <p>Instructors with the highest share of standings under 50%:</p>
+          <table><thead><tr><th>Instructor</th><th>Below 50%</th><th>Students</th></tr></thead><tbody>
+            {[...c.instructors].filter((i) => i.below50 != null).sort((a, b) => b.below50! - a.below50!).slice(0, 5).map((i) => <tr key={i.instructor_id} onClick={() => (window.location.hash = `#/college/instructors/${i.instructor_id}`)}>
+              <td>{i.name}</td><td>{i.below50}%</td><td>{i.students.toLocaleString("en-US")}</td></tr>)}
+          </tbody></table>{more("/college/instructors", "See all instructors")}</>} />
     </Tiles>
     <div className="two">
       <div className="card"><h2>Students by letter (campus)</h2>
@@ -47,19 +84,11 @@ export function CHome() {
           colors={[GREEN, BLUE, LIGHT, ORG]} /></div>
         <p className="cm">Four near-equal groups — the synthetic world spreads standings almost uniformly.</p></div>
     </div>
-    <h2 style={{ marginTop: 24 }}>Needs the college's attention</h2>
-    {h.alerts.map((a, i) => (
-      a.kind === "Module watch"
-        ? <button key={i} className={`alert ${a.level}`} style={{ textAlign: "left", cursor: "pointer", width: "100%" }}
-            onClick={() => (window.location.hash = `#/college/modules/${a.text.slice(0, 6)}`)}>
-            <b>{a.kind}</b>{a.text}</button>
-        : <div key={i} className={`alert ${a.level}`}><b>{a.kind}</b>{a.text}</div>))}
     <Tiles>
-      <div className="card stat"><span>Final results so far</span>
-        {Object.entries(h.results).map(([k, v]) => <p key={k} style={{ margin: "2px 0" }}><b>{v}</b> {k}</p>)}
-      </div>
+      <Tile span="Final results so far" b={Object.values(h.results).reduce((a, v) => a + v, 0).toLocaleString("en-US")} small={Object.entries(h.results).map(([k, v]) => `${v} ${k}`).join(" · ")} />
       <Tile span="Recorded scores" b={h.n_submissions.toLocaleString("en-US")} small={`${h.missing_pct}% of submission scores are missing (MNAR)`} />
     </Tiles>
+    <Insights items={items} />
     <p className="muted">Class averages only include recorded scores. Low scores are more likely to be missing, so real averages may be a little lower.</p>
   </>);
 }
@@ -148,6 +177,7 @@ const RESULT_ORDER: [string, string][] = [["Pass", BLUE], ["Distinction", GREEN]
 export function CModule() {
   const { code } = useParams();
   const m = useData<ModuleDetail>(`modules/${code}.json`);
+  const [ov, setOv] = useState<string | null>(null);
   if (!m) return <p className="muted">Loading module…</p>;
   return (<>
     <p><Link to="/college/modules">← Modules</Link></p>
@@ -155,7 +185,12 @@ export function CModule() {
       <p className="muted" style={{ margin: "4px 0 0" }}>{m.code} · {m.n_enrollments} enrollments (completed terms)</p></div>
     <Tiles>
       <Tile span="Pass-any rate" b={`${m.pass_any_pct}%`} small="pass + distinction" />
-      <Tile span="Mean recorded score" b={`${m.mean_score}%`} small={`of ${m.n_scores.toLocaleString("en-US")} graded submissions`} />
+      <Tile span="Mean recorded score" b={`${m.mean_score}%`} small={`of ${m.n_scores.toLocaleString("en-US")} graded submissions`} on={ov === "mean"} onClick={() => setOv(ov === "mean" ? null : "mean")}
+        detail={<>
+          {m.score_trend?.length ? <table><thead><tr><th>Term</th><th>Average</th><th>Scores</th></tr></thead><tbody>
+            {m.score_trend.map((t) => <tr key={t.term} style={{ cursor: "default" }}><td>{t.term}</td><td>{t.avg ?? "—"}%</td><td>{t.n.toLocaleString("en-US")}</td></tr>)}
+          </tbody></table> : <p className="muted">No term breakdown available.</p>}
+          <p className="muted">The low tail is partly missing (MNAR), so this mean runs a little high.</p></>} />
     </Tiles>
     <div className="two">
       <Fig title="Score distribution of the module" type="bar"

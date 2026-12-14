@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useData, Fig, Tiles, Tile, Logo, HistChart, Donut, RankDots, Pic, letterOf, nextLetter, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, GREEN, avg, med } from "./ui";
+import { usePanelDismiss, useData, Insights, alertTip, Fig, Tiles, Tile, Logo, HistChart, Donut, RankDots, Pic, letterOf, nextLetter, LETTERS, LETTER_COLORS, NAVY, BLUE, ORG, GREY, LIGHT, GREEN, avg, med } from "./ui";
 import type { StudentData } from "./types";
+import { studentTips } from "./advice";
 
 export function Shell({ page, children }: { page: string; children: React.ReactNode }) {
+  usePanelDismiss();
   const { sid } = useParams();
   const me = useData<StudentData>(`students/index/${sid}.json`);
   const nav = useNavigate();
@@ -31,22 +33,24 @@ export function Home() {
   const { sid } = useParams();
   const me = useData<StudentData>(`students/index/${sid}.json`);
   if (!me) return <p className="muted">Loading…</p>;
+  const thisTerm = me.courses.filter((c) => c.current);
+  const items = [...me.home.alerts.map((a) => alertTip(a)), ...studentTips(me).filter((t) => t.level !== "good")];
+  if (!items.length) items.push({ level: "good", title: "You are on track", text: "No course is under pressure and nothing needs attention. Keep your routine." });
   return (<>
     <h1>Welcome, {me.profile.first_name}</h1>
-    <div className="grid" style={{ gridTemplateColumns: "2fr 1fr", alignItems: "start" }}>
-      <section><h2>Alerts · week {me.week}</h2>
-        {me.home.alerts.length
-          ? me.home.alerts.map((a, i) => (
-              <div key={i} className={`alert ${a.level}`}><b>{a.kind}{a.course ? " · " + a.course : ""}</b>{a.text}</div>))
-          : <div className="card">Nothing needs your attention right now.</div>}
-      </section>
-      <aside className="card"><h2>Quick stats</h2>
-        <p><b>{me.home.credits_done}</b> credits completed</p>
-        <p><b>{me.profile.prior_gpa ?? "—"}</b> prior GPA</p>
-        <h2>This term</h2>
-        {me.home.in_progress.length ? me.home.in_progress.map((c, i) => <p key={i}>{c}</p>) : <p className="muted">No active courses.</p>}
-      </aside>
+    <Tiles>
+      <Tile span="Credits completed" b={me.home.credits_done} small={`of ${me.status.total} to graduate`} />
+      <Tile span="Prior GPA" b={me.profile.prior_gpa ?? "—"} small="before this term" />
+      <Tile span="Courses this term" b={thisTerm.length} small={`week ${me.week}`} />
+    </Tiles>
+    <div className="card"><h2>This term</h2>
+      {thisTerm.length ? thisTerm.map((c) => (
+        <Link key={c.offering_id} to={`/s/${sid}/course/${c.offering_id}`} className="termrow">
+          <span><b>{c.code}</b> {c.title}</span>
+          <span className={`badge ${c.standing != null && c.standing < 60 ? "bad" : ""}`}>{c.standing != null ? `${c.standing}% so far` : "No grades yet"}</span>
+        </Link>)) : <p className="muted">No active courses.</p>}
     </div>
+    <Insights items={items} />
   </>);
 }
 
@@ -89,9 +93,9 @@ export function CoursePage() {
   const me = useData<StudentData>(`students/index/${sid}.json`);
   const off = useData<import("./types").Offering>(`offerings/${oid}.json`);
   const [target, setTarget] = useState<number | null>(null);
-  const [openTile, setOpenTile] = useState<string | null>(null);
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [tab, setTab] = useState<string>("overview");
+  const [ov, setOv] = useState<string | null>(null);
   if (!me || !off) return <p className="muted">Loading course…</p>;
   const course = me.courses.find((c) => c.offering_id === oid);
   const att = (me.course_detail.find((d) => d.offering_id === oid) || { attendance: {} as import("./types").Attendance }).attendance;
@@ -131,12 +135,10 @@ export function CoursePage() {
     : null;
   const letterCounts = off.class_stats.letters || [];
   const letterLabels = off.class_stats.letter_labels || ["A", "B", "C", "D", "F"];
-  const tileLists: Record<string, string> = {
-    all: "Full grading structure", graded: "Your graded items",
-    quiz: "Quizzes", assignment: "Assignments",
-  };
-  const tileItems = openTile === "graded" ? gi
-    : openTile && openTile !== "all" ? items.filter((i) => i.type === openTile) : items;
+  const tog = (k: string) => { setOpenItem(null); setOv(ov === k ? null : k); };
+  const above = st != null ? pctsAll.filter((x) => x > st).length : 0;
+  const below = st != null ? pctsAll.filter((x) => x < st).length : 0;
+  const tied = st != null ? Math.max(0, pctsAll.filter((x) => x === st).length - 1) : 0;
   const verdict = (i: (typeof items)[number]) => {
     const m = i.stats ? i.stats.median : null;
     if (!i.my || i.my.pct == null) return "You have no grade for this item yet.";
@@ -146,6 +148,10 @@ export function CoursePage() {
       ? `The class did well here (median ${m}%) and you scored ${i.my.pct}%, so this one is on your own prep. Review it.`
       : `You scored ${i.my.pct}%, at or above the class median of ${m}%.`;
   };
+  const itemDetail = (it: (typeof items)[number] | null) => it ? (<>
+    <p>{itemLabel(it)}: you scored <b>{it.my!.pct}%</b>.</p>
+    <div className="cv"><HistChart counts={it.hist} mark={it.my!.pct} /></div>
+    <p className="cm">{verdict(it)}</p></>) : <p>No graded items yet.</p>;
   const openItemData = openItem ? items.find((i) => i.id === openItem) : null;
   const itemLabel = (i: { type: string; no: number | null }) => `${i.type === "final_exam" ? "Final exam" : i.type[0].toUpperCase() + i.type.slice(1)} ${i.no ?? ""}`;
   const activeItem = items.find((i) => i.id === tab);
@@ -208,15 +214,55 @@ export function CoursePage() {
       </div>)}
     {tab === "overview" && (<div>
     <Tiles>
-      <Tile span="Score so far" b={<>{((st || 0) * gradedWeight / 100).toFixed(1)} / {gradedWeight}{myLetter ? <span className="badge" style={{ marginLeft: 8 }}>{myLetter}</span> : ""}</>} small="points out of graded points — click for the full structure" onClick={() => { setOpenTile(openTile === "all" ? null : "all"); setOpenItem(null); }} />
-      <Tile span="Rank" b={myRank ? `#${myRank}` : "—"} small={`out of ${classSize} students — no names`} />
+      <Tile span="Score so far" b={<>{((st || 0) * gradedWeight / 100).toFixed(1)} / {gradedWeight}{myLetter ? <span className="badge" style={{ marginLeft: 8 }}>{myLetter}</span> : ""}</>} small="points out of graded points — click to expand"
+        on={ov === "all"} onClick={() => tog("all")}
+        detail={<>
+          <div style={{ overflowX: "auto" }}><table>
+            <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Your score</th><th>Class median</th><th>Status</th></tr></thead>
+            <tbody>{items.map((i) => (
+              <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
+                <td>{itemLabel(i)}</td><td>{i.weight}%</td><td>week {i.week}</td>
+                <td>{i.my ? `${i.my.pct}%` : "—"}</td>
+                <td>{i.stats ? `${i.stats.median}%` : "—"}</td>
+                <td>{i.my ? "graded" : isPast ? "complete — no recorded score (MNAR)" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
+            </tbody></table></div>
+          <p className="muted">Click an item to see how the class did on it.</p>
+          {openItemData && (
+            <div style={{ marginTop: 12 }}><h2>{itemLabel(openItemData)}</h2>
+              <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.my?.pct ?? null} /></div>
+              <p className="cm">{verdict(openItemData)}</p></div>)}
+        </>} />
+      <Tile span="Rank" b={myRank ? `#${myRank}` : "—"} small={`out of ${classSize} students — no names`} on={ov === "rank"} onClick={() => tog("rank")}
+        detail={myRank && st != null ? (<>
+          <p><b>#{myRank}</b> of {classSize} · students above you: <b>{above}</b> · below you: <b>{below}</b>{myQ != null ? ` · quartile ${myQ + 1} of 4` : ""}</p>
+          <div className="cv"><HistChart counts={off.class_hist} mark={st} /></div>
+        </>) : <p>No rank yet. It appears once you have graded work.</p>} />
       <Tile span="Class average" b={`${off.class_stats.mean ?? "—"}%`} small={st != null && off.class_stats.mean != null ? `you are ${(st - off.class_stats.mean).toFixed(1)} pts ${st > off.class_stats.mean ? "above" : "below"} it` : ""} />
-      <Tile span="Best item" b={best ? `${best.my!.pct}%` : "—"} small={best ? itemLabel(best) : ""} />
-      <Tile span="Weakest item" b={weakest ? `${weakest.my!.pct}%` : "—"} small={weakest ? itemLabel(weakest) : ""} />
-      <Tile span="Trend" b={gi.length < 2 ? "—" : trend.split(":")[0]} small={trend} />
-      <Tile span="Next grade" b={nxt ? nxt[0] : "—"} small={nxt && st != null ? `${Math.max(0, nxt[1] - st).toFixed(1)} pts to reach` : "top letter reached"} />
+      <Tile span="Best item" b={best ? `${best.my!.pct}%` : "—"} small={best ? itemLabel(best) : ""} on={ov === "best"} onClick={() => tog("best")}
+        detail={itemDetail(best)} />
+      <Tile span="Weakest item" b={weakest ? `${weakest.my!.pct}%` : "—"} small={weakest ? itemLabel(weakest) : ""} on={ov === "weak"} onClick={() => tog("weak")}
+        detail={itemDetail(weakest)} />
+      <Tile span="Trend" b={gi.length < 2 ? "—" : trend.split(":")[0]} small={trend} on={ov === "trend"} onClick={() => tog("trend")}
+        detail={<><p>{trend}</p>
+          {gi.length > 0 && <div style={{ overflowX: "auto" }}><table>
+            <thead><tr><th>Item</th><th>You</th><th>Class avg</th><th>Gap</th></tr></thead>
+            <tbody>{gi.map((i) => { const m = i.stats?.mean ?? null; return (
+              <tr key={i.id}><td>{itemLabel(i)}</td><td>{i.my!.pct}%</td><td>{m != null ? `${m}%` : "—"}</td>
+                <td>{m != null ? `${i.my!.pct! - m >= 0 ? "+" : ""}${(i.my!.pct! - m).toFixed(1)}` : "—"}</td></tr>); })}</tbody></table></div>}</>} />
+      <Tile span="Next grade" b={nxt ? nxt[0] : "—"} small={nxt && st != null ? `${Math.max(0, nxt[1] - st).toFixed(1)} pts to reach` : "top letter reached"} on={ov === "next"} onClick={() => tog("next")}
+        detail={<>
+          <p>{LETTERS.map(([cut, l], i) => <span key={l} style={{ marginRight: 14, fontWeight: l === myLetter ? 700 : 400 }}>
+            {l} {i === LETTERS.length - 1 ? "below " + LETTERS[i - 1][0] : "≥ " + cut}{l === myLetter ? " ← you" : ""}</span>)}</p>
+          <p>{nxt && st != null
+            ? `You need ${Math.max(0, nxt[1] - st).toFixed(1)} more pts to reach ${nxt[0]}.${need(nxt[1]) != null && need(nxt[1])! > 0 && need(nxt[1])! <= 100 ? ` That is about ${need(nxt[1])}% on the remaining work.` : need(nxt[1]) != null && need(nxt[1])! > 100 ? " That is out of reach with the work left." : ""}`
+            : "You have reached the top letter, or have no standing yet."}</p>
+        </>} />
       <Tile span="Credit hours" b={off.credits ?? "—"} small="set by the instructor" />
-      <Tile span="You beat" b={st != null ? `${Math.round((pctsAll.filter((x) => x < st).length / Math.max(pctsAll.length, 1)) * 100)}%` : "—"} small="of the class with a lower percent" />
+      <Tile span="You beat" b={st != null ? `${Math.round((pctsAll.filter((x) => x < st).length / Math.max(pctsAll.length, 1)) * 100)}%` : "—"} small="of the class with a lower percent" on={ov === "beat"} onClick={() => tog("beat")}
+        detail={st != null ? (<>
+          <p>Above you: <b>{above}</b> · tied: <b>{tied}</b> · below you: <b>{below}</b></p>
+          <RankDots pcts={pctsAll} mine={st} />
+          <p className="cm">Every dot is a classmate; no names, ever.</p></>) : <p>No standing yet.</p>} />
     </Tiles>
     {ab != null && ab >= 20 && (
       <div className={`banner ${ab >= 25 ? "danger" : "warn"}`}>
@@ -291,23 +337,6 @@ export function CoursePage() {
         </div>);
       })()}
     </div>
-    {openTile && (
-      <div className="card"><h2>{tileLists[openTile]}</h2>
-        <div style={{ overflowX: "auto" }}><table>
-          <thead><tr><th>Item</th><th>Weight</th><th>Due</th><th>Your score</th><th>Class median</th><th>Status</th></tr></thead>
-          <tbody>{tileItems.map((i) => (
-            <tr key={i.id} onClick={() => setOpenItem(openItem === i.id ? null : i.id)}>
-              <td>{itemLabel(i)}</td><td>{i.weight}%</td><td>week {i.week}</td>
-              <td>{i.my ? `${i.my.pct}%` : "—"}</td>
-              <td>{i.stats ? `${i.stats.median}%` : "—"}</td>
-              <td>{i.my ? "graded" : isPast ? "complete — no recorded score (MNAR)" : i.week < (off.week || 99) ? "missing" : "pending"}</td></tr>))}
-          </tbody></table></div>
-        <p className="muted">Click an item to see how the class did on it.</p>
-        {openItemData && (
-          <div style={{ marginTop: 12 }}><h2>{itemLabel(openItemData)}</h2>
-            <div className="cv"><HistChart counts={openItemData.hist} mark={openItemData.my?.pct ?? null} /></div>
-            <p className="cm">{verdict(openItemData)}</p></div>)}
-      </div>)}
     <p className="muted">Class averages only include scores that were recorded. Low scores are more likely to be missing, so real averages may be a little lower.</p>
     </div>
     )}
@@ -415,8 +444,12 @@ export function Health() {
 export function Status() {
   const { sid } = useParams();
   const me = useData<StudentData>(`students/index/${sid}.json`);
+  const [open, setOpen] = useState<string | null>(null);
+  const [res, setRes] = useState<string>("all");
   if (!me) return <p className="muted">Loading…</p>;
   const s = me.status;
+  const tog = (k: string) => setOpen(open === k ? null : k);
+  const shown = s.history.filter((h) => res === "all" || h.result === res);
   return (<>
     <h1>Status</h1>
     <div className="card">
@@ -432,9 +465,16 @@ export function Status() {
       <Tile span="Current term" b={s.term || "None"} small={`week ${s.week}`} />
       <Tile span="Program" b={s.program || "—"} small={`joined ${s.cohort}`} />
       <Tile span="Expected graduation" b={s.graduation || "—"} small={s.grad_note} />
-      <div className="card stat"><span>Results so far</span>
-        {Object.entries(s.results).map(([k, v]) => <p key={k} style={{ margin: "2px 0" }}><b>{v}</b> {k}</p>)}
-      </div>
+      <Tile span="Results so far" b={Object.values(s.results).reduce((a, v) => a + v, 0)} small={Object.entries(s.results).map(([k, v]) => `${v} ${k}`).join(" · ") || "no results yet"}
+        on={open === "results"} onClick={() => tog("results")}
+        detail={<>
+          <div className="tabs">
+            <button className={res === "all" ? "on" : ""} onClick={() => setRes("all")}>All</button>
+            {Object.keys(s.results).map((k) => <button key={k} className={res === k ? "on" : ""} onClick={() => setRes(k)}>{k}</button>)}
+          </div>
+          <table><thead><tr><th>Term</th><th>Course</th><th>Result</th></tr></thead><tbody>
+            {shown.map((h, i) => <tr key={i} style={{ cursor: "default" }}><td>{h.term}</td><td>{h.code} {h.title}</td><td>{h.result || "In progress"}</td></tr>)}
+          </tbody></table></>} />
     </Tiles>
     <div className="card"><h2>Course history</h2>
       <table><thead><tr><th>Term</th><th>Course</th><th>Result</th></tr></thead><tbody>
