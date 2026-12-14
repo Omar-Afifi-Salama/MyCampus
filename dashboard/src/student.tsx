@@ -118,6 +118,10 @@ export function CoursePage() {
     : gi[gi.length - 1].my!.pct! > gi[0].my!.pct! + 2 ? "You are improving: your latest score is higher than your first."
     : gi[gi.length - 1].my!.pct! < gi[0].my!.pct! - 2 ? "Your latest score is lower than your first. Look at what changed."
     : "Your scores are steady.";
+  const trendUp = gi.length >= 2 && gi[gi.length - 1].my!.pct! > gi[0].my!.pct! + 2;
+  const trendDown = gi.length >= 2 && gi[gi.length - 1].my!.pct! < gi[0].my!.pct! - 2;
+  const trendLabel = gi.length < 2 ? "—" : trendUp ? "Improving" : trendDown ? "Declining" : "Steady";
+  const trendNote = gi.length < 2 ? "needs two graded items" : trendUp ? "latest score beats your first" : trendDown ? "latest score is below your first" : "scores are holding level";
   const rest = 100 - gradedWeight;
   const need = (tgt: number) => rest > 0
     ? Math.ceil(((tgt - (st || 0) * gradedWeight / 100) / rest) * 100) : null;
@@ -242,7 +246,7 @@ export function CoursePage() {
         detail={itemDetail(best)} />
       <Tile span="Weakest item" b={weakest ? `${weakest.my!.pct}%` : "—"} small={weakest ? itemLabel(weakest) : ""} on={ov === "weak"} onClick={() => tog("weak")}
         detail={itemDetail(weakest)} />
-      <Tile span="Trend" b={gi.length < 2 ? "—" : trend.split(":")[0]} small={trend} on={ov === "trend"} onClick={() => tog("trend")}
+      <Tile span="Trend" b={trendLabel} small={trendNote} on={ov === "trend"} onClick={() => tog("trend")}
         detail={<><p>{trend}</p>
           {gi.length > 0 && <div style={{ overflowX: "auto" }}><table>
             <thead><tr><th>Item</th><th>You</th><th>Class avg</th><th>Gap</th></tr></thead>
