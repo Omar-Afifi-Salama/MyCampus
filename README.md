@@ -10,6 +10,7 @@
 [![Live demo](https://img.shields.io/badge/Live-demo-E69F00?logo=vercel&logoColor=white)](#-live-dashboard)
 [![AMS 1910 · Group 1](https://img.shields.io/badge/AMS%201910-Group%201-2E4057)](reports/)
 
+
 </div>
 
 MyCampus is a **fully synthetic** university world: a generator writes a clean campus,
