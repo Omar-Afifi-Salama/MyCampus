@@ -9,6 +9,7 @@ phase2/data/
 # ---- submission artifacts: rebuild via export_phase2.py / make_pdf.mjs ----
 AMS1910_Phase2*.zip
 *.pdf
+!presentation/*.pdf
 *.docx
 *.html
 # the dashboard's course-materials packs are part of the app (the Materials tab)
